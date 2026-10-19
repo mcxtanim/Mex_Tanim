@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Printer, ShoppingBag, User, MapPin, Phone, Mail } from "lucide-react";
+import { ArrowLeft, Printer, ShoppingBag, User, MapPin, Phone, Mail, Copy, Check, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import { Order, OrderStatus } from "./types";
-import { getStoredOrders, fetchOrdersFromSupabase, updateOrderStatus, fetchOrderById } from "./orderService";
+import { getStoredOrders, fetchOrdersFromSupabase, updateOrderStatus, fetchOrderById, verifyOrderPayment } from "./orderService";
 
 interface OrderDetailViewProps {
   orderId: string;
@@ -76,6 +76,32 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
     const refreshed = updated.find((o) => o.id === order.id);
     if (refreshed) {
       setOrder(refreshed);
+    }
+  };
+
+  const [copiedTrx, setCopiedTrx] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  const handleVerifyPayment = async (status: "Pending" | "Verified") => {
+    if (!order) return;
+    setIsVerifying(true);
+    try {
+      const currentOrders = getStoredOrders();
+      const updated = await verifyOrderPayment(order.id, status, currentOrders);
+      const refreshed = updated.find((o) => o.id === order.id);
+      if (refreshed) {
+        setOrder(refreshed);
+      }
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const copyToClipboard = (text: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      setCopiedTrx(true);
+      setTimeout(() => setCopiedTrx(false), 2000);
     }
   };
 
@@ -269,21 +295,142 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
               </div>
             </div>
 
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3">
-              <h2 className="text-xs font-black uppercase text-slate-400 tracking-wider border-b border-slate-800 pb-2.5">
-                Payment Details
-              </h2>
-              <div className="text-xs space-y-2">
-                <div className="flex justify-between">
+            {/* PAYMENT DETAILS (Matching Screenshot media_1792435565747_0d7e8048.png) */}
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <h2 className="text-xs font-black uppercase text-slate-400 tracking-wider">
+                  Payment Details
+                </h2>
+                {order.verificationStatus === "Verified" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Verified
+                  </span>
+                ) : order.transactionId ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                    <Clock className="w-3 h-3" />
+                    Pending Verification
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold text-slate-500">Unpaid COD</span>
+                )}
+              </div>
+
+              <div className="text-xs space-y-2.5">
+                <div className="flex items-center justify-between">
                   <span className="text-slate-400">Method:</span>
-                  <span className="font-semibold text-slate-200">{order.paymentMethod}</span>
+                  <div className="flex items-center gap-1.5 font-bold text-slate-200">
+                    {order.paymentChannel?.toLowerCase().includes("bkash") || order.paymentMethod.toLowerCase().includes("bkash") ? (
+                      <span className="px-1.5 py-0.5 rounded bg-pink-500/10 text-pink-400 border border-pink-500/20 text-[11px]">
+                        bKash
+                      </span>
+                    ) : order.paymentChannel?.toLowerCase().includes("nagad") || order.paymentMethod.toLowerCase().includes("nagad") ? (
+                      <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/20 text-[11px]">
+                        Nagad
+                      </span>
+                    ) : order.paymentChannel?.toLowerCase().includes("rocket") || order.paymentMethod.toLowerCase().includes("rocket") ? (
+                      <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[11px]">
+                        Rocket
+                      </span>
+                    ) : null}
+                    <span>{order.paymentMethod}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
+
+                {order.transactionId ? (
+                  <div className="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Transaction ID (TrxID)</span>
+                      <span className="font-mono font-black text-amber-400 text-xs tracking-wider select-all">
+                        {order.transactionId}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(order.transactionId || "")}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-700 transition active:scale-95 cursor-pointer"
+                    >
+                      {copiedTrx ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ) : null}
+
+                {order.senderNumber ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Sender Number:</span>
+                    <a
+                      href={`tel:${order.senderNumber}`}
+                      className="font-mono font-bold text-slate-200 hover:text-emerald-400 flex items-center gap-1 transition"
+                    >
+                      <Phone className="w-3 h-3 text-slate-500" />
+                      <span>{order.senderNumber}</span>
+                    </a>
+                  </div>
+                ) : null}
+
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Advance Paid:</span>
+                  <span className="font-mono font-black text-emerald-400">
+                    ৳{((order.advancePaid ?? (order.transactionId ? deliveryFee : 0))).toLocaleString()}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-slate-800/60">
+                  <span className="text-slate-400">Due on Delivery (Courier Cash):</span>
+                  <span className="font-mono font-black text-orange-400 text-xs">
+                    ৳{(order.dueAmount ?? (order.totalAmount - (order.advancePaid ?? (order.transactionId ? deliveryFee : 0)))).toLocaleString()}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
                   <span className="text-slate-400">Payment Status:</span>
                   <span className={`font-bold ${order.paymentStatus === 'Paid' ? 'text-emerald-400' : 'text-amber-400'}`}>
                     {order.paymentStatus}
                   </span>
                 </div>
+
+                {/* 1-Click Verification Action Button */}
+                {order.transactionId && (
+                  <div className="pt-2 border-t border-slate-800">
+                    {order.verificationStatus === "Verified" ? (
+                      <button
+                        type="button"
+                        disabled={isVerifying}
+                        onClick={() => handleVerifyPayment("Pending")}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Reset to Pending Verification</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isVerifying}
+                        onClick={() => handleVerifyPayment("Verified")}
+                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+                      >
+                        {isVerifying ? (
+                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-4 h-4 text-white" />
+                            <span>✓ Mark as Verified (Move to Processing)</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

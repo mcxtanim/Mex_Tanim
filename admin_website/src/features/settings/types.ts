@@ -41,6 +41,7 @@ export interface StoreSettings {
   enableCashOnDelivery: boolean;
   bkashNumber: string;
   nagadNumber: string;
+  rocketNumber: string;
 
   // 7. Steadfast Courier API Integration
   enableSteadfastCourier: boolean;

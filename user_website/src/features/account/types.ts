@@ -49,4 +49,10 @@ export interface CustomerOrder {
   statusHistory?: StatusHistoryLog[];
   deliveryCharge?: number;
   subtotal?: number;
+  transactionId?: string;
+  paymentChannel?: string;
+  senderNumber?: string;
+  advancePaid?: number;
+  dueAmount?: number;
+  verificationStatus?: string;
 }

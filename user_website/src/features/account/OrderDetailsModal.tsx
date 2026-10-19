@@ -190,31 +190,63 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             
             {/* Payment Method */}
             <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-2 text-xs">
-              <div className="flex items-center space-x-2 text-emerald-800 font-black">
-                <CreditCard className="w-4 h-4 text-emerald-600" />
-                <span>{language === 'bn' ? 'পেমেন্ট পদ্ধতি: ক্যাশ অন ডেলিভারি' : 'Payment Method: Cash on Delivery'}</span>
-              </div>
-              <div className="flex justify-between items-center pt-2 border-t border-emerald-200/80">
-                <span className="text-emerald-700 font-medium">{language === 'bn' ? 'পেমেন্ট স্ট্যাটাস:' : 'Payment Status:'}</span>
-                <span className="bg-emerald-500 text-white font-extrabold px-2.5 py-0.5 rounded text-[10px] uppercase">
-                  {order.paymentStatus || 'Unpaid / Pay on Delivery'}
+              <div className="flex items-center justify-between text-emerald-800 font-black">
+                <div className="flex items-center space-x-2">
+                  <CreditCard className="w-4 h-4 text-emerald-600" />
+                  <span>{order.paymentMethod || (language === 'bn' ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery')}</span>
+                </div>
+                <span className="bg-emerald-500 text-white font-extrabold px-2 py-0.5 rounded text-[10px] uppercase">
+                  {order.paymentStatus || 'Unpaid'}
                 </span>
               </div>
+
+              {order.transactionId && (
+                <div className="pt-2 border-t border-emerald-200/80 space-y-1 text-slate-700">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[11px] text-gray-500">{language === 'bn' ? 'ট্রানজেকশন আইডি:' : 'TrxID:'}</span>
+                    <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded border border-emerald-200 text-[11px]">
+                      {order.transactionId}
+                    </span>
+                  </div>
+                  {order.senderNumber && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-[11px] text-gray-500">{language === 'bn' ? 'প্রেরক নম্বর:' : 'Sender Phone:'}</span>
+                      <span className="font-mono font-semibold text-slate-800">{order.senderNumber}</span>
+                    </div>
+                  )}
+                  {order.advancePaid && order.advancePaid > 0 ? (
+                    <div className="flex justify-between items-center text-emerald-700 font-bold">
+                      <span>{language === 'bn' ? 'অগ্রিম পরিশোধিত:' : 'Advance Paid:'}</span>
+                      <span>৳{order.advancePaid}</span>
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             {/* Price Summary Breakdown */}
             <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2 text-xs shadow-lg">
               <div className="flex justify-between text-gray-300">
                 <span>{language === 'bn' ? 'পণ্য সমাহার মূল্য:' : 'Item Subtotal:'}</span>
-                <span className="font-bold">৳{subtotal}</span>
+                <span className="font-bold font-mono">৳{subtotal}</span>
               </div>
               <div className="flex justify-between text-gray-300">
                 <span>{language === 'bn' ? 'ডেলিভারি ফি:' : 'Delivery Charge:'}</span>
-                <span className="font-bold">৳{deliveryCharge}</span>
+                <span className="font-bold font-mono">৳{deliveryCharge}</span>
               </div>
+              {order.advancePaid && order.advancePaid > 0 ? (
+                <div className="flex justify-between text-emerald-400 font-bold border-t border-slate-800 pt-1.5">
+                  <span>{language === 'bn' ? 'অগ্রিম প্রদত্ত (ডেলিভারি চার্জ):' : 'Advance Paid:'}</span>
+                  <span className="font-mono">-৳{order.advancePaid}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between text-sm sm:text-base font-black text-white pt-2 border-t border-slate-700">
-                <span>{language === 'bn' ? 'সর্বমোট পরিশোধযোগ্য:' : 'Total Amount Payable:'}</span>
-                <span className="text-orange-400">৳{order.totalAmount}</span>
+                <div>
+                  <span>{order.advancePaid && order.advancePaid > 0 ? (language === 'bn' ? 'ডেলিভারির সময় প্রদেয়:' : 'Due on Delivery:') : (language === 'bn' ? 'সর্বমোট পরিশোধযোগ্য:' : 'Total Amount Payable:')}</span>
+                </div>
+                <span className="text-orange-400 font-mono">
+                  ৳{order.dueAmount !== undefined ? order.dueAmount : (order.advancePaid ? (order.totalAmount - order.advancePaid) : order.totalAmount)}
+                </span>
               </div>
             </div>
 

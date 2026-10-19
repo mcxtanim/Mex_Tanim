@@ -101,6 +101,12 @@ export async function fetchOrdersFromSupabase(): Promise<Order[]> {
         paymentMethod: item.payment_method || "Cash on Delivery",
         paymentStatus: item.payment_status || "Unpaid",
         createdAt: item.created_at ? new Date(item.created_at).toLocaleString("en-US", { timeZone: "Asia/Dhaka" }) : new Date().toLocaleString(),
+        transactionId: item.transaction_id || "",
+        paymentChannel: item.payment_channel || "",
+        senderNumber: item.sender_number || "",
+        advancePaid: Number(item.advance_paid) || 0,
+        dueAmount: Number(item.due_amount) || (Number(item.total_amount) - (Number(item.advance_paid) || 0)),
+        verificationStatus: item.verification_status || "Pending",
       };
     });
 
@@ -110,6 +116,45 @@ export async function fetchOrdersFromSupabase(): Promise<Order[]> {
     console.warn("Supabase fetch orders error:", err);
     return getStoredOrders();
   }
+}
+
+export async function verifyOrderPayment(
+  orderId: string,
+  newVerificationStatus: "Pending" | "Verified" | "Rejected",
+  existingOrders: Order[]
+): Promise<Order[]> {
+  const newOrderStatus: OrderStatus = newVerificationStatus === "Verified" ? "Processing" : "Pending";
+  const newPaymentStatus = newVerificationStatus === "Verified" ? "Paid" : "Unpaid";
+
+  const updated = existingOrders.map((ord) =>
+    ord.id === orderId
+      ? {
+          ...ord,
+          verificationStatus: newVerificationStatus,
+          status: newOrderStatus,
+          paymentStatus: newPaymentStatus,
+        }
+      : ord
+  );
+  saveStoredOrders(updated);
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({
+          verification_status: newVerificationStatus,
+          status: newOrderStatus,
+          payment_status: newPaymentStatus,
+        })
+        .eq("id", orderId);
+      if (error) console.error("Supabase verify payment error:", error);
+    } catch (err) {
+      console.error("Supabase verify payment exception:", err);
+    }
+  }
+
+  return updated;
 }
 
 export async function updateOrderStatus(orderId: string, newStatus: OrderStatus, existingOrders: Order[]): Promise<Order[]> {
@@ -208,6 +253,12 @@ export async function fetchOrderById(orderId: string): Promise<Order | null> {
       createdAt: data.created_at
         ? new Date(data.created_at).toLocaleString("en-US", { timeZone: "Asia/Dhaka" })
         : new Date().toLocaleString(),
+      transactionId: data.transaction_id || "",
+      paymentChannel: data.payment_channel || "",
+      senderNumber: data.sender_number || "",
+      advancePaid: Number(data.advance_paid) || 0,
+      dueAmount: Number(data.due_amount) || (Number(data.total_amount) - (Number(data.advance_paid) || 0)),
+      verificationStatus: data.verification_status || "Pending",
     };
   } catch (err) {
     console.warn("fetchOrderById exception:", err);

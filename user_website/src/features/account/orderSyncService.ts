@@ -112,6 +112,12 @@ export async function fetchCustomerOrdersFromSupabase(customerPhone?: string): P
         paymentStatus: item.payment_status || 'Unpaid',
         status: normalizeOrderStatus(item.status),
         createdAt: item.created_at ? new Date(item.created_at).toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }) : new Date().toLocaleString(),
+        transactionId: item.transaction_id || '',
+        paymentChannel: item.payment_channel || '',
+        senderNumber: item.sender_number || '',
+        advancePaid: Number(item.advance_paid) || 0,
+        dueAmount: Number(item.due_amount) || (Number(item.total_amount) - (Number(item.advance_paid) || 0)),
+        verificationStatus: item.verification_status || 'Pending',
         items: Array.isArray(item.items)
           ? item.items.map((i: any) => ({
               productId: String(i.id || i.productId || ''),

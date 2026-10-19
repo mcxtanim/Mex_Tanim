@@ -38,7 +38,13 @@ export interface Order {
   deliveryCharge?: number;
   shippingCost?: number;
   status: OrderStatus;
-  paymentMethod: "Cash on Delivery" | "bKash" | "Nagad" | "Card";
-  paymentStatus: "Paid" | "Unpaid";
+  paymentMethod: string;
+  paymentStatus: "Paid" | "Unpaid" | string;
   createdAt: string;
+  transactionId?: string;
+  paymentChannel?: string;
+  senderNumber?: string;
+  advancePaid?: number;
+  dueAmount?: number;
+  verificationStatus?: "Pending" | "Verified" | "Rejected" | string;
 }

@@ -21,6 +21,8 @@ import {
   CreditCard,
   Banknote,
   RotateCcw,
+  Smartphone,
+  Check,
 } from 'lucide-react';
 import { Header } from '@/features/shared/Header';
 import { Footer } from '@/features/shared/Footer';
@@ -30,12 +32,9 @@ import { useLanguage } from '@/features/shared/LanguageContext';
 import { useStoreSettings } from '@/features/shared/storeSettingsService';
 import { Product } from '@/features/catalog/types';
 import { fetchProductById } from '@/features/catalog/productService';
-import {
-  BANGLADESH_ADDRESS_DATA,
-  getDistrictsByDivision,
-  getUpazilasByDistrict,
-} from '@/features/checkout/bangladeshAddressData';
+import { BANGLADESH_ADDRESS_DATA, getDistrictsByDivision, getUpazilasByDistrict } from '@/features/checkout/bangladeshAddressData';
 import { SearchableAddressSelect } from '@/features/checkout/SearchableAddressSelect';
+import { AdvancePaymentModal, AdvancePaymentData } from '@/features/checkout/AdvancePaymentModal';
 import { supabase } from '@/lib/supabase';
 
 const ADMIN_ORDERS_KEY = 'mex_tanim_admin_orders';
@@ -73,6 +72,10 @@ function CheckoutPageContent() {
   const [orderNotes, setOrderNotes] = useState('');
   const [saveAddress, setSaveAddress] = useState(true);
   const [hasSavedAddress, setHasSavedAddress] = useState(false);
+
+  // Advance Payment State
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [advancePaymentData, setAdvancePaymentData] = useState<AdvancePaymentData | null>(null);
 
   // Status State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -203,6 +206,17 @@ function CheckoutPageContent() {
       return;
     }
 
+    // Advance Delivery Charge validation
+    if (deliveryCharge > 0 && !advancePaymentData) {
+      setIsPaymentModalOpen(true);
+      setErrorMsg(
+        language === 'bn'
+          ? `অর্ডার নিশ্চিত করতে অনুগ্রহ করে বিকাশ, নগদ বা রকেটে অগ্রিম ডেলিভারি চার্জ (৳${deliveryCharge}) পরিশোধ করুন এবং TrxID দিন।`
+          : `Please pay the advance delivery charge (৳${deliveryCharge}) via bKash, Nagad, or Rocket and provide TrxID.`
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -261,15 +275,25 @@ function CheckoutPageContent() {
         deliveryCharge: deliveryCharge,
         totalAmount: totalPayable,
         status: 'Pending',
-        paymentMethod: 'Cash on Delivery',
-        paymentStatus: 'Unpaid',
+        paymentMethod: advancePaymentData
+          ? `${advancePaymentData.channel} (Advance Delivery Charge)`
+          : 'Cash on Delivery',
+        paymentStatus: advancePaymentData ? 'Advance Paid' : 'Unpaid',
+        transactionId: advancePaymentData?.transactionId || undefined,
+        paymentChannel: advancePaymentData?.channel || undefined,
+        senderNumber: advancePaymentData?.senderNumber || undefined,
+        advancePaid: advancePaymentData ? deliveryCharge : 0,
+        dueAmount: itemTotal,
+        verificationStatus: advancePaymentData ? 'Pending' : undefined,
         notes: orderNotes.trim() || undefined,
         createdAt: nowIso,
         statusHistory: [
           {
             status: 'Order Placed',
             timestamp: nowIso,
-            note: 'Order placed by customer via Cash on Delivery Landing Page',
+            note: advancePaymentData
+              ? `Advance delivery charge paid via ${advancePaymentData.channel} (TrxID: ${advancePaymentData.transactionId}, Sender: ${advancePaymentData.senderNumber}). Cash due on delivery: ৳${itemTotal}`
+              : 'Order placed by customer via Cash on Delivery Landing Page',
           },
         ],
       };
@@ -309,8 +333,14 @@ function CheckoutPageContent() {
             delivery_charge: deliveryCharge,
             items: adminOrderObj.items,
             total_amount: totalPayable,
-            payment_method: 'Cash on Delivery',
-            payment_status: 'Unpaid',
+            payment_method: adminOrderObj.paymentMethod,
+            payment_status: adminOrderObj.paymentStatus,
+            transaction_id: advancePaymentData?.transactionId || null,
+            payment_channel: advancePaymentData?.channel || null,
+            sender_number: advancePaymentData?.senderNumber || null,
+            advance_paid: advancePaymentData ? deliveryCharge : 0,
+            due_amount: itemTotal,
+            verification_status: advancePaymentData ? 'Pending' : null,
             status: 'Pending',
             created_at: nowIso,
           });
@@ -419,17 +449,48 @@ function CheckoutPageContent() {
 
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="text-slate-500 font-semibold">{language === 'bn' ? 'পেমেন্ট মেথড' : 'Payment Method'}</span>
-                  <span className="font-extrabold text-slate-900 flex items-center space-x-1 text-orange-600">
-                    <Banknote className="w-3.5 h-3.5" />
-                    <span>{language === 'bn' ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery'}</span>
+                  <span className="font-extrabold text-slate-900 flex items-center space-x-1">
+                    <span>{createdOrder.paymentMethod}</span>
                   </span>
                 </div>
 
+                {createdOrder.transactionId && (
+                  <div className="flex justify-between border-b border-slate-200 pb-2">
+                    <span className="text-slate-500 font-semibold">{language === 'bn' ? 'ট্রানজেকশন আইডি (TrxID)' : 'Transaction ID'}</span>
+                    <span className="font-mono font-black text-slate-900 bg-slate-200/80 px-2 py-0.5 rounded text-[11px]">
+                      {createdOrder.transactionId}
+                    </span>
+                  </div>
+                )}
+
+                {createdOrder.senderNumber && (
+                  <div className="flex justify-between border-b border-slate-200 pb-2">
+                    <span className="text-slate-500 font-semibold">{language === 'bn' ? 'টাকা প্রেরক নম্বর' : 'Sender Phone'}</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {createdOrder.senderNumber}
+                    </span>
+                  </div>
+                )}
+
+                {createdOrder.advancePaid > 0 && (
+                  <div className="flex justify-between border-b border-slate-200 pb-2">
+                    <span className="text-emerald-600 font-semibold">{language === 'bn' ? 'অগ্রিম ডেলিভারি চার্জ পরিশোধিত' : 'Advance Delivery Fee Paid'}</span>
+                    <span className="font-black text-emerald-600 font-mono">৳{createdOrder.advancePaid}</span>
+                  </div>
+                )}
+
                 <div className="flex justify-between items-baseline pt-1">
-                  <span className="font-black text-slate-800 text-sm">
-                    {language === 'bn' ? 'সর্বমোট প্রদেয় (ডেলিভারিসহ)' : 'Total Payable (Inc. Delivery)'}
+                  <div>
+                    <span className="font-black text-slate-800 text-sm block">
+                      {language === 'bn' ? 'ডেলিভারির সময় প্রদেয় বাকি ক্যাশ' : 'Cash Due on Delivery'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {language === 'bn' ? '(পণ্য হাতে পেয়ে দেখে টাকা দিন)' : '(Pay to courier upon delivery)'}
+                    </span>
+                  </div>
+                  <span className="text-xl font-black text-orange-600 font-mono">
+                    ৳{createdOrder.dueAmount !== undefined ? createdOrder.dueAmount : (createdOrder.totalAmount - (createdOrder.advancePaid || 0))}
                   </span>
-                  <span className="text-xl font-black text-orange-600">৳{createdOrder.totalAmount}</span>
                 </div>
               </div>
 
@@ -675,28 +736,128 @@ function CheckoutPageContent() {
                   </label>
                 </div>
 
-                {/* Payment Method Badge */}
+                {/* Payment Method Badge (Advance Delivery Charge + Cash on Delivery) */}
                 <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-                  <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider flex items-center space-x-2">
-                    <CreditCard className="w-4 h-4 text-orange-500" />
-                    <span>{language === 'bn' ? 'পেমেন্ট মেথড' : 'Payment Method'}</span>
-                  </h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider flex items-center space-x-2">
+                      <CreditCard className="w-4 h-4 text-orange-500" />
+                      <span>{language === 'bn' ? 'পেমেন্ট মেথড' : 'Payment Method'}</span>
+                    </h3>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                      {language === 'bn' ? 'অগ্রিম ডেলিভারি চার্জ' : 'Advance Delivery Fee'}
+                    </span>
+                  </div>
 
-                  <div className="border-2 border-orange-500/40 bg-orange-50/40 rounded-2xl p-4 flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center">
-                        <Banknote className="w-5 h-5" />
+                  <div
+                    onClick={() => {
+                      if (deliveryCharge > 0) setIsPaymentModalOpen(true);
+                    }}
+                    className={`border-2 rounded-2xl p-4 transition cursor-pointer select-none ${
+                      advancePaymentData
+                        ? 'border-emerald-500/60 bg-emerald-50/40 hover:bg-emerald-50/70'
+                        : 'border-orange-500/50 bg-orange-50/40 hover:bg-orange-50/70'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start space-x-3">
+                        <div
+                          className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${
+                            advancePaymentData ? 'bg-emerald-600' : 'bg-orange-500'
+                          }`}
+                        >
+                          {advancePaymentData ? (
+                            <CheckCircle2 className="w-5 h-5 text-white" />
+                          ) : (
+                            <Smartphone className="w-5 h-5" />
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-slate-900 text-xs sm:text-sm">
+                              {language === 'bn'
+                                ? 'অগ্রিম ডেলিভারি চার্জ দিয়ে অর্ডার কনফার্ম করুন'
+                                : 'Confirm Order with Advance Delivery Charge'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black font-mono bg-white text-slate-900 border border-slate-200">
+                              ৳{deliveryCharge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">
+                            {language === 'bn'
+                              ? `বাকি টাকা (৳${itemTotal}) পণ্য হাতে পেয়ে ক্যাশে পরিশোধ করবেন`
+                              : `Pay the remaining balance (৳${itemTotal}) in cash upon delivery`}
+                          </p>
+
+                          {/* Supported Mobile Banking Logos */}
+                          <div className="flex items-center gap-2 pt-1">
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              {language === 'bn' ? 'পেমেন্ট মাধ্যম:' : 'Payment via:'}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-100 text-pink-700">
+                                bKash
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
+                                Nagad
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+                                Rocket
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <span className="font-extrabold text-slate-900 text-xs block">
-                          {language === 'bn' ? 'ক্যাশ অন ডেলিভারি (Cash on Delivery)' : 'Cash on Delivery (COD)'}
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          {language === 'bn' ? 'পণ্য হাতে পেয়ে দেখে টাকা দিন' : 'Pay with cash upon physical delivery'}
-                        </span>
+
+                      <div className="shrink-0 pt-1">
+                        {advancePaymentData ? (
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black inline-flex items-center gap-1 shadow-xs">
+                            <Check className="w-3 h-3" />
+                            <span>{language === 'bn' ? 'পরিশোধিত' : 'Paid'}</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsPaymentModalOpen(true);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-md shadow-orange-500/20 cursor-pointer active:scale-95 transition"
+                          >
+                            <span>{language === 'bn' ? 'পে করুন' : 'Pay'}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <span className="w-4 h-4 rounded-full border-4 border-orange-500 bg-white" />
+
+                    {/* If payment entered, show summary badge with edit link */}
+                    {advancePaymentData && (
+                      <div className="mt-3 pt-3 border-t border-emerald-200/80 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">
+                            {advancePaymentData.channel}
+                          </span>
+                          <span className="text-slate-400">•</span>
+                          <span className="font-mono text-slate-700 font-semibold">
+                            TrxID: {advancePaymentData.transactionId}
+                          </span>
+                          <span className="text-slate-400">•</span>
+                          <span className="font-mono text-slate-700">
+                            {advancePaymentData.senderNumber}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsPaymentModalOpen(true);
+                          }}
+                          className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                        >
+                          {language === 'bn' ? 'পরিবর্তন করুন' : 'Change'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -732,7 +893,7 @@ function CheckoutPageContent() {
                               </span>
                             </div>
                           </div>
-                          <span className="font-black text-slate-900 shrink-0">৳{item.price * item.quantity}</span>
+                          <span className="font-black text-slate-900 shrink-0 font-mono">৳{item.price * item.quantity}</span>
                         </div>
                       );
                     })}
@@ -742,12 +903,12 @@ function CheckoutPageContent() {
                   <div className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
                     <div className="flex justify-between text-slate-600">
                       <span>{language === 'bn' ? 'পণ্যের মোট মূল্য' : 'Subtotal'}</span>
-                      <span className="font-bold text-slate-900">৳{itemTotal}</span>
+                      <span className="font-bold text-slate-900 font-mono">৳{itemTotal}</span>
                     </div>
 
                     <div className="flex justify-between text-slate-600 items-center">
                       <span>{language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'}</span>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-slate-900 font-mono">
                         {isFreeDelivery ? (
                           <span className="text-emerald-600 font-extrabold uppercase">
                             {language === 'bn' ? 'ফ্রি' : 'Free'}
@@ -763,11 +924,42 @@ function CheckoutPageContent() {
                       </span>
                     </div>
 
+                    {/* Advance Delivery Charge row */}
+                    {deliveryCharge > 0 && (
+                      <div className="flex justify-between text-xs items-center bg-orange-50/60 -mx-2 px-2 py-1.5 rounded-lg border border-orange-100">
+                        <span className="font-bold text-slate-800 flex items-center gap-1">
+                          <Smartphone className="w-3.5 h-3.5 text-orange-600" />
+                          <span>{language === 'bn' ? 'অগ্রিম প্রদেয় (ডেলিভারি চার্জ)' : 'Advance Delivery Fee'}</span>
+                        </span>
+                        <span className="font-black font-mono text-orange-600">
+                          ৳{deliveryCharge}
+                          {advancePaymentData && (
+                            <span className="ml-1 text-[10px] text-emerald-600 font-bold">
+                              ✓ {language === 'bn' ? 'প্রদত্ত' : 'Paid'}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Due on Delivery row */}
+                    <div className="flex justify-between text-slate-700 items-center pt-1 border-t border-dashed border-slate-200">
+                      <div>
+                        <span className="font-extrabold text-slate-900 block">
+                          {language === 'bn' ? 'ডেলিভারির সময় প্রদেয় ক্যাশ' : 'Cash Due on Delivery'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {language === 'bn' ? '(পণ্য হাতে পেয়ে দেখে টাকা দিন)' : '(Pay to courier at delivery)'}
+                        </span>
+                      </div>
+                      <span className="text-base font-black text-slate-900 font-mono">৳{itemTotal}</span>
+                    </div>
+
                     <div className="border-t border-slate-100 pt-3 flex justify-between items-baseline">
                       <span className="font-black text-slate-900 text-sm">
-                        {language === 'bn' ? 'সর্বমোট প্রদেয়' : 'Total Amount'}
+                        {language === 'bn' ? 'সর্বমোট মূল্য' : 'Total Order Value'}
                       </span>
-                      <span className="text-2xl font-black text-orange-600">৳{totalPayable}</span>
+                      <span className="text-2xl font-black text-orange-600 font-mono">৳{totalPayable}</span>
                     </div>
                   </div>
 
@@ -779,13 +971,22 @@ function CheckoutPageContent() {
                   >
                     {isSubmitting ? (
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : !advancePaymentData && deliveryCharge > 0 ? (
+                      <>
+                        <Smartphone className="w-4 h-4 text-orange-400" />
+                        <span>
+                          {language === 'bn'
+                            ? `অগ্রিম চার্জ পে করুন (৳${deliveryCharge})`
+                            : `Pay Advance Fee (৳${deliveryCharge})`}
+                        </span>
+                      </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                         <span>
                           {language === 'bn'
-                            ? `অর্ডার নিশ্চিত করুন (৳${totalPayable})`
-                            : `Confirm Order (৳${totalPayable})`}
+                            ? `অর্ডার নিশ্চিত করুন (বাকি ৳${itemTotal})`
+                            : `Confirm Order (Due ৳${itemTotal})`}
                         </span>
                       </>
                     )}
@@ -806,6 +1007,26 @@ function CheckoutPageContent() {
               </div>
             </form>
           )}
+
+          {/* Advance Delivery Charge Payment Modal */}
+          <AdvancePaymentModal
+            isOpen={isPaymentModalOpen}
+            onClose={() => setIsPaymentModalOpen(false)}
+            deliveryCharge={deliveryCharge}
+            dueAmount={itemTotal}
+            configuredNumbers={{
+              bkash: settings.bkashNumber,
+              nagad: settings.nagadNumber,
+              rocket: settings.rocketNumber,
+            }}
+            initialPayment={advancePaymentData}
+            onConfirm={(payment) => {
+              setAdvancePaymentData(payment);
+              setIsPaymentModalOpen(false);
+              setErrorMsg('');
+            }}
+            language={language}
+          />
         </main>
       </div>
 

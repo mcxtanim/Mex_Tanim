@@ -20,6 +20,7 @@ import {
   ToggleRight,
   Send,
   SlidersHorizontal,
+  CreditCard,
 } from "lucide-react";
 import { StoreSettings } from "./types";
 import {
@@ -33,7 +34,7 @@ import {
   formatYouTubeUrl,
 } from "./settingsService";
 
-type SettingsTab = "channels" | "profile" | "social" | "delivery" | "notice";
+type SettingsTab = "channels" | "profile" | "social" | "delivery" | "payment" | "notice";
 
 export function SettingsView() {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
@@ -91,6 +92,7 @@ export function SettingsView() {
     { id: "profile", label: "Profile", icon: Store },
     { id: "social", label: "Social", icon: Share2 },
     { id: "delivery", label: "Delivery", icon: Truck },
+    { id: "payment", label: "Payment", icon: CreditCard },
     { id: "notice", label: "Notice", icon: Megaphone },
   ];
 
@@ -592,6 +594,64 @@ export function SettingsView() {
                   value={settings.freeDeliveryThreshold}
                   onChange={(e) => setSettings({ ...settings, freeDeliveryThreshold: Number(e.target.value) })}
                   className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500/60 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: PAYMENT */}
+        {activeTab === "payment" && (
+          <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-md space-y-4 animate-in fade-in duration-150">
+            <div className="border-b border-slate-800 pb-2">
+              <h2 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                Advance Delivery Charge Payment Numbers
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Configure bKash, Nagad, and Rocket numbers displayed to customers when paying advance delivery charge.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-pink-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-pink-500 inline-block" />
+                  bKash Personal / Merchant
+                </label>
+                <input
+                  type="text"
+                  placeholder="01317170609"
+                  value={settings.bkashNumber}
+                  onChange={(e) => setSettings({ ...settings, bkashNumber: e.target.value })}
+                  className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-pink-500/60 font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-amber-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+                  Nagad Personal / Merchant
+                </label>
+                <input
+                  type="text"
+                  placeholder="01317170609"
+                  value={settings.nagadNumber}
+                  onChange={(e) => setSettings({ ...settings, nagadNumber: e.target.value })}
+                  className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500/60 font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-purple-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-purple-500 inline-block" />
+                  Rocket Personal / Merchant
+                </label>
+                <input
+                  type="text"
+                  placeholder="01317170609"
+                  value={settings.rocketNumber}
+                  onChange={(e) => setSettings({ ...settings, rocketNumber: e.target.value })}
+                  className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500/60 font-mono"
                 />
               </div>
             </div>
