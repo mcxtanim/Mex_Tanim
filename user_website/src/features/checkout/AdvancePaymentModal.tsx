@@ -133,15 +133,7 @@ export function AdvancePaymentModal({
   };
 
   const handleOpenApp = () => {
-    const deepLinks: Record<string, string> = {
-      bKash: "bkash://",
-      Nagad: "nagad://",
-      Rocket: "rocket://",
-    };
-    const targetLink = deepLinks[selectedChannel];
-    if (targetLink && typeof window !== "undefined") {
-      window.location.href = targetLink;
-    }
+    handleCopy();
   };
 
   const handleSubmit = (e: React.FormEvent) => {

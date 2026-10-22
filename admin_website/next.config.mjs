@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  ...(process.env.NEXT_EXPORT === 'true' ? { output: 'export' } : {}),
+  output: 'export',
   trailingSlash: true,
   reactStrictMode: false,
   images: {

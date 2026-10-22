@@ -163,76 +163,16 @@ function PaymentPageContent() {
     }
   };
 
-  const getAppUri = (channel: PaymentChannel) => {
-    if (typeof window === "undefined") {
-      return channel === "bKash"
-        ? "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end;"
-        : channel === "Nagad"
-        ? "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end;"
-        : "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end;";
-    }
-
-    const ua = navigator.userAgent || "";
-    const isIOS = /iphone|ipad|ipod/i.test(ua);
-    const isAndroid = /android/i.test(ua);
-
-    if (isIOS) {
-      if (channel === "bKash") return "bkash://";
-      if (channel === "Nagad") return "nagad://";
-      return "rocket://";
-    }
-
-    if (isAndroid) {
-      if (channel === "bKash") {
-        return "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end;";
-      }
-      if (channel === "Nagad") {
-        return "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end;";
-      }
-      return "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end;";
-    }
-
-    return "#";
-  };
-
-  const handleAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleAppClick = () => {
     handleCopyNumber();
     if (typeof window === "undefined") return;
 
-    const ua = navigator.userAgent || "";
-    const isIOS = /iphone|ipad|ipod/i.test(ua);
-    const isAndroid = /android/i.test(ua);
-
-    if (!isAndroid && !isIOS) {
-      // Desktop / PC Browser
-      e.preventDefault();
-      setAppOpenNotice(
-        language === "bn"
-          ? `পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার মোবাইলের ${selectedChannel} অ্যাপে গিয়ে পেমেন্ট করুন।`
-          : `Number copied (${activeNumber})! Please pay from your mobile ${selectedChannel} app.`
-      );
-      setTimeout(() => setAppOpenNotice(""), 6000);
-      return;
-    }
-
-    // Mobile (Android / iOS)
     setAppOpenNotice(
       language === "bn"
-        ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর (${activeNumber}) কপি হয়েছে!`
-        : `Opening ${selectedChannel} App... Copied ${activeNumber}!`
+        ? `✅ পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার ${selectedChannel} অ্যাপ বা ডায়াল করে Send Money করুন এবং ফিরতি TrxID নিচের বক্সে দিন।`
+        : `✅ Payment number (${activeNumber}) copied! Pay via ${selectedChannel} app or USSD, then paste the TrxID below.`
     );
-    setTimeout(() => setAppOpenNotice(""), 5000);
-
-    const uri = getAppUri(selectedChannel);
-
-    // Explicitly navigate to ensure the intent is launched
-    try {
-      if (uri && uri !== "#") {
-        window.location.href = uri;
-      }
-    } catch (err) {
-      console.warn("App launch intent notice:", err);
-    }
+    setTimeout(() => setAppOpenNotice(""), 8000);
   };
 
   const deliveryCharge = pendingData?.deliveryCharge ?? 120;
@@ -588,31 +528,30 @@ function PaymentPageContent() {
                     </button>
                   </div>
 
-                  {/* Direct App Launch Button */}
+                  {/* Number Copy & Open Helper Button */}
                   <div className="space-y-2 pt-1">
-                    <a
-                      href={getAppUri(selectedChannel)}
+                    <button
+                      type="button"
                       onClick={handleAppClick}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95 text-center select-none"
+                      className="w-full py-2.5 px-4 rounded-xl bg-orange-600/90 hover:bg-orange-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-orange-400/40 cursor-pointer active:scale-95 text-center select-none shadow-md"
                     >
-                      <Smartphone className="w-3.5 h-3.5 text-orange-400" />
+                      <Copy className="w-3.5 h-3.5 text-amber-200" />
                       <span>
                         {language === "bn"
-                          ? `সরাসরি ${selectedChannel} অ্যাপ ওপেন করুন`
-                          : `Open ${selectedChannel} App Directly`}
+                          ? `নম্বর কপি করুন (${activeNumber})`
+                          : `Copy Payment Number (${activeNumber})`}
                       </span>
-                      <ExternalLink className="w-3 h-3 text-slate-400" />
-                    </a>
+                    </button>
 
                     {appOpenNotice && (
-                      <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+                      <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>{appOpenNotice}</span>
                       </div>
                     )}
 
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 pt-0.5">
-                      <span>{language === "bn" ? "অথবা ডায়াল করুন:" : "Or dial:"}</span>
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-300 pt-0.5">
+                      <span>{language === "bn" ? "অথবা মোবাইলে ডায়াল করুন:" : "Or dial via phone:"}</span>
                       <a
                         href={
                           selectedChannel === "bKash"
@@ -621,7 +560,7 @@ function PaymentPageContent() {
                             ? "tel:*167%23"
                             : "tel:*322%23"
                         }
-                        className="font-mono font-bold text-amber-400 hover:text-amber-300 underline"
+                        className="font-mono font-black text-amber-400 hover:text-amber-300 underline text-xs"
                       >
                         {selectedChannel === "bKash" ? "*247#" : selectedChannel === "Nagad" ? "*167#" : "*322#"}
                       </a>

@@ -27,8 +27,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
     }
 
     if (!targetId || targetId === "preview") {
-      setIsLoading(false);
-      return;
+      targetId = "ORD-DEMO-ADV01";
     }
 
     const loadOrder = async () => {

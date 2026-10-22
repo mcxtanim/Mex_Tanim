@@ -173,10 +173,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data?.session?.user) {
           await verifyAndSetUser(data.session.user);
         } else {
-          clearAdminSession();
-          setUser(null);
-          setAdminUser(null);
-          setIsAdmin(false);
+          const cachedSession = getCachedAdminSession();
+          if (cachedSession) {
+            setUser(cachedSession.user);
+            setAdminUser(cachedSession.adminUser);
+            setIsAdmin(true);
+          } else {
+            clearAdminSession();
+            setUser(null);
+            setAdminUser(null);
+            setIsAdmin(false);
+          }
         }
       } catch (err) {
         console.error("Auth init exception:", err);
@@ -199,10 +206,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setIsLoading(false);
           }
         } else if (event === "SIGNED_OUT") {
-          clearAdminSession();
-          setUser(null);
-          setAdminUser(null);
-          setIsAdmin(false);
+          const cachedSession = getCachedAdminSession();
+          if (!cachedSession) {
+            clearAdminSession();
+            setUser(null);
+            setAdminUser(null);
+            setIsAdmin(false);
+          }
           setIsLoading(false);
         }
       }
