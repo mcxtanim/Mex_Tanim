@@ -75,7 +75,7 @@ interface PendingOrderData {
 function PaymentPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { clearCart } = useCart();
+  const { cart, subtotal, clearCart } = useCart();
   const { language } = useLanguage();
   const settings = useStoreSettings();
 
@@ -109,17 +109,48 @@ function PaymentPageContent() {
           setSenderNumber(parsed.phone);
         }
       } else {
-        // If no pending checkout in session, check if there's direct product or fallback
-        const savedAddr = localStorage.getItem("mex_tanim_saved_address");
-        if (savedAddr) {
-          const parsedAddr = JSON.parse(savedAddr);
-          if (parsedAddr.phone) setSenderNumber(parsedAddr.phone);
+        // Fallback: check saved address and cart items
+        let phoneFromAddr = "";
+        let addrObj: any = null;
+        try {
+          const savedAddr = localStorage.getItem("mex_tanim_saved_address");
+          if (savedAddr) {
+            addrObj = JSON.parse(savedAddr);
+            if (addrObj.phone) {
+              phoneFromAddr = addrObj.phone;
+              setSenderNumber(addrObj.phone);
+            }
+          }
+        } catch {}
+
+        if (cart && cart.length > 0) {
+          const isOutside = addrObj?.division && addrObj.division !== "Dhaka";
+          const dCharge = isOutside ? 120 : 60;
+          setPendingData({
+            name: addrObj?.name || "Customer",
+            phone: phoneFromAddr,
+            division: addrObj?.division || "Dhaka",
+            district: addrObj?.district || "Dhaka",
+            upazila: addrObj?.upazila || "Dhaka City",
+            area: addrObj?.area || "House #1, Road #1",
+            checkoutItems: cart.map((item) => ({
+              id: item.product.id,
+              name: item.product.name,
+              nameBn: item.product.nameBn,
+              price: item.product.price,
+              image: item.product.image,
+              quantity: item.quantity,
+            })),
+            itemTotal: subtotal,
+            deliveryCharge: dCharge,
+            totalPayable: subtotal + dCharge,
+          });
         }
       }
     } catch (err) {
       console.warn("Session read notice:", err);
     }
-  }, []);
+  }, [cart, subtotal]);
 
   const handleCopyNumber = () => {
     try {
@@ -132,21 +163,48 @@ function PaymentPageContent() {
     }
   };
 
-  const appUri =
-    selectedChannel === "bKash"
-      ? "bkash://"
-      : selectedChannel === "Nagad"
-      ? "nagad://"
-      : "rocket://";
+  const getAppUri = (channel: PaymentChannel) => {
+    if (typeof window === "undefined") {
+      return channel === "bKash"
+        ? "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end;"
+        : channel === "Nagad"
+        ? "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end;"
+        : "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end;";
+    }
+
+    const ua = navigator.userAgent || "";
+    const isIOS = /iphone|ipad|ipod/i.test(ua);
+    const isAndroid = /android/i.test(ua);
+
+    if (isIOS) {
+      if (channel === "bKash") return "bkash://";
+      if (channel === "Nagad") return "nagad://";
+      return "rocket://";
+    }
+
+    if (isAndroid) {
+      if (channel === "bKash") {
+        return "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end;";
+      }
+      if (channel === "Nagad") {
+        return "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end;";
+      }
+      return "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end;";
+    }
+
+    return "#";
+  };
 
   const handleAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     handleCopyNumber();
     if (typeof window === "undefined") return;
 
     const ua = navigator.userAgent || "";
-    const isMobile = /android|iphone|ipad|ipod/i.test(ua);
+    const isIOS = /iphone|ipad|ipod/i.test(ua);
+    const isAndroid = /android/i.test(ua);
 
-    if (!isMobile) {
+    if (!isAndroid && !isIOS) {
+      // Desktop / PC Browser
       e.preventDefault();
       setAppOpenNotice(
         language === "bn"
@@ -154,13 +212,26 @@ function PaymentPageContent() {
           : `Number copied (${activeNumber})! Please pay from your mobile ${selectedChannel} app.`
       );
       setTimeout(() => setAppOpenNotice(""), 6000);
-    } else {
-      setAppOpenNotice(
-        language === "bn"
-          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
-          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
-      );
-      setTimeout(() => setAppOpenNotice(""), 5000);
+      return;
+    }
+
+    // Mobile (Android / iOS)
+    setAppOpenNotice(
+      language === "bn"
+        ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর (${activeNumber}) কপি হয়েছে!`
+        : `Opening ${selectedChannel} App... Copied ${activeNumber}!`
+    );
+    setTimeout(() => setAppOpenNotice(""), 5000);
+
+    const uri = getAppUri(selectedChannel);
+
+    // Explicitly navigate to ensure the intent is launched
+    try {
+      if (uri && uri !== "#") {
+        window.location.href = uri;
+      }
+    } catch (err) {
+      console.warn("App launch intent notice:", err);
     }
   };
 
@@ -520,7 +591,7 @@ function PaymentPageContent() {
                   {/* Direct App Launch Button */}
                   <div className="space-y-2 pt-1">
                     <a
-                      href={appUri}
+                      href={getAppUri(selectedChannel)}
                       onClick={handleAppClick}
                       className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95 text-center select-none"
                     >
