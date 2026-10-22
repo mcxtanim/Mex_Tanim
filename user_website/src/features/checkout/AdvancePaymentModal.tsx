@@ -95,7 +95,7 @@ export function AdvancePaymentModal({
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const defaultNumber = "01317170609";
+  const defaultNumber = "01611657757";
   const channelNumbers: Record<"bKash" | "Nagad" | "Rocket", string> = {
     bKash: configuredNumbers?.bkash?.trim() || defaultNumber,
     Nagad: configuredNumbers?.nagad?.trim() || defaultNumber,

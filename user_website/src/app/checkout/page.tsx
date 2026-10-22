@@ -600,20 +600,6 @@ function CheckoutPageContent() {
                     />
                   </div>
 
-                  {/* Optional Order Delivery Notes */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 flex items-center space-x-1">
-                      <span>{language === 'bn' ? 'বিশেষ কোনো নির্দেশনা (ঐচ্ছিক)' : 'Delivery Instructions / Notes (Optional)'}</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={language === 'bn' ? 'ডেলিভারি ম্যানের জন্য কোনো বার্তা থাকলে লিখুন...' : 'Any special message for delivery...'}
-                      value={orderNotes}
-                      onChange={(e) => setOrderNotes(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-orange-500 outline-none transition"
-                    />
-                  </div>
-
                   {/* Save Address Checkbox */}
                   <label className="flex items-center space-x-2 text-xs font-bold text-slate-700 cursor-pointer pt-2 select-none">
                     <input

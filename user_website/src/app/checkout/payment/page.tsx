@@ -29,37 +29,23 @@ import { supabase } from "@/lib/supabase";
 const ADMIN_ORDERS_KEY = "mex_tanim_admin_orders";
 const CHECKOUT_PENDING_KEY = "mex_checkout_pending";
 
-// Official Crisp SVGs for Mobile Financial Services
+// Official Brand Logos for Mobile Financial Services
 const BKASH_LOGO = (
-  <svg viewBox="0 0 48 48" className="w-8 h-8 shrink-0" fill="none">
-    <path
-      d="M3.7 20.3L23.4 39.5L43.8 20.3L37.1 27L23.4 20.3L10.4 27L3.7 20.3Z"
-      fill="#E2136E"
-    />
-    <path d="M23.4 8.5L34.1 19.2L44.3 9L23.4 8.5Z" fill="#D12053" />
-    <path d="M23.4 8.5L12.7 19.2L2.5 9L23.4 8.5Z" fill="#E2136E" />
-  </svg>
+  <div className="h-10 w-full flex items-center justify-center">
+    <img src="/bkash-logo.png" alt="bKash" className="h-9 w-auto max-w-[90%] object-contain drop-shadow-sm" />
+  </div>
 );
 
 const NAGAD_LOGO = (
-  <svg viewBox="0 0 48 48" className="w-8 h-8 shrink-0" fill="none">
-    <circle cx="24" cy="24" r="21" fill="#F7941D" />
-    <path
-      d="M24 8C15.2 8 8 15.2 8 24C8 32.8 15.2 40 24 40C32.8 40 40 32.8 40 24"
-      stroke="#ED1C24"
-      strokeWidth="4"
-      strokeLinecap="round"
-    />
-    <circle cx="24" cy="24" r="6" fill="#FFFFFF" />
-  </svg>
+  <div className="h-10 w-full flex items-center justify-center">
+    <img src="/nagad-logo.png" alt="Nagad" className="h-9 w-auto max-w-[90%] object-contain drop-shadow-sm" />
+  </div>
 );
 
 const ROCKET_LOGO = (
-  <svg viewBox="0 0 48 48" className="w-8 h-8 shrink-0" fill="none">
-    <circle cx="24" cy="24" r="21" fill="#8C3494" />
-    <path d="M24 10L31 22L27 23L27 33L21 33L21 23L17 22L24 10Z" fill="#FFFFFF" />
-    <path d="M21 34L27 34L24 38L21 34Z" fill="#F8A01B" />
-  </svg>
+  <div className="h-10 w-full flex items-center justify-center">
+    <img src="/rocket-logo.png" alt="Rocket" className="h-9 w-auto max-w-[90%] object-contain drop-shadow-sm" />
+  </div>
 );
 
 type PaymentChannel = "bKash" | "Nagad" | "Rocket";
@@ -101,18 +87,13 @@ function PaymentPageContent() {
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [appOpenNotice, setAppOpenNotice] = useState("");
 
-  const defaultNumber = "01317170609";
+  const defaultNumber = "01611657757";
   const channelNumbers: Record<PaymentChannel, string> = {
     bKash: settings.bkashNumber?.trim() || defaultNumber,
     Nagad: settings.nagadNumber?.trim() || defaultNumber,
     Rocket: (settings as any).rocketNumber?.trim() || defaultNumber,
-  };
-
-  const channelAppLinks: Record<PaymentChannel, string> = {
-    bKash: "bkash://",
-    Nagad: "nagad://",
-    Rocket: "rocket://",
   };
 
   const activeNumber = channelNumbers[selectedChannel] || defaultNumber;
@@ -152,9 +133,63 @@ function PaymentPageContent() {
   };
 
   const handleOpenApp = () => {
-    const deepLink = channelAppLinks[selectedChannel];
-    if (typeof window !== "undefined") {
-      window.location.href = deepLink;
+    handleCopyNumber();
+    if (typeof window === "undefined") return;
+
+    const ua = navigator.userAgent || "";
+    const isAndroid = /android/i.test(ua);
+    const isIOS = /iphone|ipad|ipod/i.test(ua);
+
+    if (isAndroid) {
+      setAppOpenNotice(
+        language === "bn"
+          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
+          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
+      );
+      setTimeout(() => setAppOpenNotice(""), 5000);
+
+      // Trigger Android Intent for app launch
+      if (selectedChannel === "bKash") {
+        window.location.href = "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end";
+      } else if (selectedChannel === "Nagad") {
+        window.location.href = "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end";
+      } else if (selectedChannel === "Rocket") {
+        window.location.href = "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end";
+      }
+
+      // Fast fallback to custom scheme
+      setTimeout(() => {
+        if (selectedChannel === "bKash") {
+          window.location.href = "bkash://";
+        } else if (selectedChannel === "Nagad") {
+          window.location.href = "nagad://";
+        } else if (selectedChannel === "Rocket") {
+          window.location.href = "rocket://";
+        }
+      }, 500);
+    } else if (isIOS) {
+      setAppOpenNotice(
+        language === "bn"
+          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
+          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
+      );
+      setTimeout(() => setAppOpenNotice(""), 5000);
+
+      if (selectedChannel === "bKash") {
+        window.location.href = "bkash://";
+      } else if (selectedChannel === "Nagad") {
+        window.location.href = "nagad://";
+      } else if (selectedChannel === "Rocket") {
+        window.location.href = "rocket://";
+      }
+    } else {
+      // Desktop / PC Browser
+      setAppOpenNotice(
+        language === "bn"
+          ? `পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার মোবাইলের ${selectedChannel} অ্যাপ থেকে পেমেন্ট করুন।`
+          : `Number copied (${activeNumber})! Please pay from your mobile ${selectedChannel} app.`
+      );
+      setTimeout(() => setAppOpenNotice(""), 6000);
     }
   };
 
@@ -512,11 +547,11 @@ function PaymentPageContent() {
                   </div>
 
                   {/* Deep Link Mobile App Button */}
-                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <div className="space-y-2 pt-1">
                     <button
                       type="button"
                       onClick={handleOpenApp}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95"
+                      className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95"
                     >
                       <Smartphone className="w-3.5 h-3.5 text-orange-400" />
                       <span>
@@ -526,6 +561,13 @@ function PaymentPageContent() {
                       </span>
                       <ExternalLink className="w-3 h-3 text-slate-400" />
                     </button>
+
+                    {appOpenNotice && (
+                      <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>{appOpenNotice}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -744,7 +786,7 @@ function PaymentPageContent() {
                   </div>
                   <div className="flex items-center space-x-2">
                     <PhoneCall className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                    <span>{language === "bn" ? "যেকোনো সহায়তায় হেল্পলাইন: 01317170609" : "Helpline: 01317170609"}</span>
+                    <span>{language === "bn" ? "যেকোনো সহায়তায় হেল্পলাইন: 01611657757" : "Helpline: 01611657757"}</span>
                   </div>
                 </div>
               </div>

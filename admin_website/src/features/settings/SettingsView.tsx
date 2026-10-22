@@ -620,7 +620,7 @@ export function SettingsView() {
                 </label>
                 <input
                   type="text"
-                  placeholder="01317170609"
+                  placeholder="01611657757"
                   value={settings.bkashNumber}
                   onChange={(e) => setSettings({ ...settings, bkashNumber: e.target.value })}
                   className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-pink-500/60 font-mono"
@@ -634,7 +634,7 @@ export function SettingsView() {
                 </label>
                 <input
                   type="text"
-                  placeholder="01317170609"
+                  placeholder="01611657757"
                   value={settings.nagadNumber}
                   onChange={(e) => setSettings({ ...settings, nagadNumber: e.target.value })}
                   className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500/60 font-mono"
@@ -648,7 +648,7 @@ export function SettingsView() {
                 </label>
                 <input
                   type="text"
-                  placeholder="01317170609"
+                  placeholder="01611657757"
                   value={settings.rocketNumber}
                   onChange={(e) => setSettings({ ...settings, rocketNumber: e.target.value })}
                   className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500/60 font-mono"

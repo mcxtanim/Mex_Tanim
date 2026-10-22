@@ -44,9 +44,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
 
   // Payment
   enableCashOnDelivery: true,
-  bkashNumber: "01317170609",
-  nagadNumber: "01317170609",
-  rocketNumber: "01317170609",
+  bkashNumber: "01611657757",
+  nagadNumber: "01611657757",
+  rocketNumber: "01611657757",
 
   // Courier
   enableSteadfastCourier: false,
@@ -92,9 +92,9 @@ export function mapDbToSettings(item: any): StoreSettings {
     showAnnouncement: item.show_announcement ?? true,
 
     enableCashOnDelivery: item.enable_cash_on_delivery ?? true,
-    bkashNumber: item.bkash_number || "01317170609",
-    nagadNumber: item.nagad_number || "01317170609",
-    rocketNumber: item.rocket_number || "01317170609",
+    bkashNumber: item.bkash_number || "01611657757",
+    nagadNumber: item.nagad_number || "01611657757",
+    rocketNumber: item.rocket_number || "01611657757",
 
     enableSteadfastCourier: item.enable_steadfast_courier ?? false,
     steadfastApiKey: item.steadfast_api_key || "",
