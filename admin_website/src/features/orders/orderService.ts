@@ -157,6 +157,59 @@ export async function verifyOrderPayment(
   return updated;
 }
 
+export async function updateOrderTransactionDetails(
+  orderId: string,
+  details: {
+    transactionId: string;
+    paymentChannel: string;
+    senderNumber: string;
+    advancePaid: number;
+  },
+  existingOrders: Order[]
+): Promise<Order[]> {
+  const target = existingOrders.find((o) => o.id === orderId);
+  const total = target?.totalAmount || 0;
+  const newDue = Math.max(0, total - details.advancePaid);
+
+  const updated = existingOrders.map((ord) =>
+    ord.id === orderId
+      ? {
+          ...ord,
+          transactionId: details.transactionId,
+          paymentChannel: details.paymentChannel,
+          senderNumber: details.senderNumber,
+          advancePaid: details.advancePaid,
+          dueAmount: newDue,
+          paymentMethod: `${details.paymentChannel} (Advance Delivery Charge)`,
+          paymentStatus: "Advance Paid",
+        }
+      : ord
+  );
+  saveStoredOrders(updated);
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({
+          transaction_id: details.transactionId,
+          payment_channel: details.paymentChannel,
+          sender_number: details.senderNumber,
+          advance_paid: details.advancePaid,
+          due_amount: newDue,
+          payment_method: `${details.paymentChannel} (Advance Delivery Charge)`,
+          payment_status: "Advance Paid",
+        })
+        .eq("id", orderId);
+      if (error) console.error("Supabase update transaction error:", error);
+    } catch (err) {
+      console.error("Supabase update transaction exception:", err);
+    }
+  }
+
+  return updated;
+}
+
 export async function updateOrderStatus(orderId: string, newStatus: OrderStatus, existingOrders: Order[]): Promise<Order[]> {
   const updated = existingOrders.map((ord) =>
     ord.id === orderId ? { ...ord, status: newStatus } : ord

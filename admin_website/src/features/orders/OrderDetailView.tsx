@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Printer, ShoppingBag, User, MapPin, Phone, Mail, Copy, Check, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Printer, ShoppingBag, User, MapPin, Phone, Mail, Copy, Check, CheckCircle2, Clock, ShieldCheck, Pencil, Plus, X } from "lucide-react";
 import { Order, OrderStatus } from "./types";
-import { getStoredOrders, fetchOrdersFromSupabase, updateOrderStatus, fetchOrderById, verifyOrderPayment } from "./orderService";
+import { getStoredOrders, fetchOrdersFromSupabase, updateOrderStatus, fetchOrderById, verifyOrderPayment, updateOrderTransactionDetails } from "./orderService";
 
 interface OrderDetailViewProps {
   orderId: string;
@@ -81,6 +81,49 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
 
   const [copiedTrx, setCopiedTrx] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isEditingTrx, setIsEditingTrx] = useState(false);
+  const [editTrxId, setEditTrxId] = useState("");
+  const [editChannel, setEditChannel] = useState("bKash");
+  const [editSender, setEditSender] = useState("");
+  const [editAdvance, setEditAdvance] = useState(60);
+  const [isSavingTrx, setIsSavingTrx] = useState(false);
+
+  useEffect(() => {
+    if (order) {
+      setEditTrxId(order.transactionId || "");
+      setEditChannel(order.paymentChannel || (order.paymentMethod.toLowerCase().includes("nagad") ? "Nagad" : order.paymentMethod.toLowerCase().includes("rocket") ? "Rocket" : "bKash"));
+      setEditSender(order.senderNumber || order.customerPhone || "");
+      setEditAdvance(order.advancePaid || order.shippingCost || order.deliveryCharge || 60);
+    }
+  }, [order]);
+
+  const handleSaveTrx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order || !editTrxId.trim()) return;
+    setIsSavingTrx(true);
+    try {
+      const currentOrders = getStoredOrders();
+      const updated = await updateOrderTransactionDetails(
+        order.id,
+        {
+          transactionId: editTrxId.trim().toUpperCase(),
+          paymentChannel: editChannel,
+          senderNumber: editSender.trim(),
+          advancePaid: Number(editAdvance) || 60,
+        },
+        currentOrders
+      );
+      const refreshed = updated.find((o) => o.id === order.id);
+      if (refreshed) {
+        setOrder(refreshed);
+      }
+      setIsEditingTrx(false);
+    } catch (err) {
+      console.error("Save Trx error:", err);
+    } finally {
+      setIsSavingTrx(false);
+    }
+  };
 
   const handleVerifyPayment = async (status: "Pending" | "Verified") => {
     if (!order) return;
@@ -279,6 +322,36 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                     {order.customerEmail}
                   </p>
                 )}
+
+                {/* Customer Payment & Transaction Overview */}
+                <div className="pt-2.5 mt-2 border-t border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Payment Mode:</span>
+                    <span className="font-bold text-slate-200">
+                      {order.paymentChannel || (order.paymentMethod.toLowerCase().includes("bkash") ? "bKash" : order.paymentMethod.toLowerCase().includes("nagad") ? "Nagad" : order.paymentMethod.toLowerCase().includes("rocket") ? "Rocket" : "Cash on Delivery")}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Advance Delivery:</span>
+                    {order.transactionId || (order.advancePaid && order.advancePaid > 0) ? (
+                      <span className="font-mono font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                        ৳{((order.advancePaid ?? (order.transactionId ? deliveryFee : 0))).toLocaleString()} Paid
+                      </span>
+                    ) : (
+                      <span className="text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                        Unpaid (COD)
+                      </span>
+                    )}
+                  </div>
+                  {order.transactionId ? (
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-400 font-medium">TrxID:</span>
+                      <span className="font-mono font-black text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                        {order.transactionId}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
 
@@ -295,143 +368,257 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
               </div>
             </div>
 
-            {/* PAYMENT DETAILS (Matching Screenshot media_1792435565747_0d7e8048.png) */}
+            {/* PAYMENT DETAILS */}
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                 <h2 className="text-xs font-black uppercase text-slate-400 tracking-wider">
                   Payment Details
                 </h2>
-                {order.verificationStatus === "Verified" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    <CheckCircle2 className="w-3 h-3" />
-                    Verified
-                  </span>
-                ) : order.transactionId ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                    <Clock className="w-3 h-3" />
-                    Pending Verification
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-bold text-slate-500">Unpaid COD</span>
-                )}
-              </div>
-
-              <div className="text-xs space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Method:</span>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-200">
-                    {order.paymentChannel?.toLowerCase().includes("bkash") || order.paymentMethod.toLowerCase().includes("bkash") ? (
-                      <span className="px-1.5 py-0.5 rounded bg-pink-500/10 text-pink-400 border border-pink-500/20 text-[11px]">
-                        bKash
-                      </span>
-                    ) : order.paymentChannel?.toLowerCase().includes("nagad") || order.paymentMethod.toLowerCase().includes("nagad") ? (
-                      <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/20 text-[11px]">
-                        Nagad
-                      </span>
-                    ) : order.paymentChannel?.toLowerCase().includes("rocket") || order.paymentMethod.toLowerCase().includes("rocket") ? (
-                      <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[11px]">
-                        Rocket
-                      </span>
-                    ) : null}
-                    <span>{order.paymentMethod}</span>
-                  </div>
-                </div>
-
-                {order.transactionId ? (
-                  <div className="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Transaction ID (TrxID)</span>
-                      <span className="font-mono font-black text-amber-400 text-xs tracking-wider select-all">
-                        {order.transactionId}
-                      </span>
-                    </div>
+                <div className="flex items-center gap-1.5">
+                  {order.verificationStatus === "Verified" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Verified
+                    </span>
+                  ) : order.transactionId ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                      <Clock className="w-3 h-3" />
+                      Pending Verification
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-slate-500">Unpaid COD</span>
+                  )}
+                  {!isEditingTrx && (
                     <button
                       type="button"
-                      onClick={() => copyToClipboard(order.transactionId || "")}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-700 transition active:scale-95 cursor-pointer"
+                      onClick={() => setIsEditingTrx(true)}
+                      className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 ml-1 cursor-pointer"
+                      title="Edit Transaction Details"
                     >
-                      {copiedTrx ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-400">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>Copy</span>
-                        </>
-                      )}
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isEditingTrx ? (
+                /* Inline Edit / Add Form */
+                <form onSubmit={handleSaveTrx} className="space-y-3 text-xs bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+                  <div className="flex items-center justify-between font-bold text-slate-200 pb-1.5 border-b border-slate-800">
+                    <span>{order.transactionId ? "Edit Transaction" : "Add Payment / TrxID"}</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingTrx(false)}
+                      className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                ) : null}
 
-                {order.senderNumber ? (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Sender Number:</span>
-                    <a
-                      href={`tel:${order.senderNumber}`}
-                      className="font-mono font-bold text-slate-200 hover:text-emerald-400 flex items-center gap-1 transition"
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Payment Channel
+                    </label>
+                    <select
+                      value={editChannel}
+                      onChange={(e) => setEditChannel(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-emerald-500"
                     >
-                      <Phone className="w-3 h-3 text-slate-500" />
-                      <span>{order.senderNumber}</span>
-                    </a>
+                      <option value="bKash">bKash</option>
+                      <option value="Nagad">Nagad</option>
+                      <option value="Rocket">Rocket</option>
+                      <option value="Cash on Delivery">Cash on Delivery</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                    </select>
                   </div>
-                ) : null}
 
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Advance Paid:</span>
-                  <span className="font-mono font-black text-emerald-400">
-                    ৳{((order.advancePaid ?? (order.transactionId ? deliveryFee : 0))).toLocaleString()}
-                  </span>
-                </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Transaction ID (TrxID) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. BKA8762LK"
+                      value={editTrxId}
+                      onChange={(e) => setEditTrxId(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono uppercase text-amber-400 text-xs tracking-wider focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-800/60">
-                  <span className="text-slate-400">Due on Delivery (Courier Cash):</span>
-                  <span className="font-mono font-black text-orange-400 text-xs">
-                    ৳{(order.dueAmount ?? (order.totalAmount - (order.advancePaid ?? (order.transactionId ? deliveryFee : 0)))).toLocaleString()}
-                  </span>
-                </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Sender Phone Number
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 017XXXXXXXX"
+                      value={editSender}
+                      onChange={(e) => setEditSender(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-slate-200 text-xs focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Payment Status:</span>
-                  <span className={`font-bold ${order.paymentStatus === 'Paid' ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {order.paymentStatus}
-                  </span>
-                </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Advance Paid (BDT ৳)
+                    </label>
+                    <input
+                      type="number"
+                      value={editAdvance}
+                      onChange={(e) => setEditAdvance(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold text-emerald-400 text-xs focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
 
-                {/* 1-Click Verification Action Button */}
-                {order.transactionId && (
-                  <div className="pt-2 border-t border-slate-800">
-                    {order.verificationStatus === "Verified" ? (
+                  <div className="flex items-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingTrx(false)}
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingTrx || !editTrxId.trim()}
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingTrx ? "Saving..." : "Save Details"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                /* Regular View */
+                <div className="text-xs space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Method:</span>
+                    <div className="flex items-center gap-1.5 font-bold text-slate-200">
+                      {order.paymentChannel?.toLowerCase().includes("bkash") || order.paymentMethod.toLowerCase().includes("bkash") ? (
+                        <span className="px-1.5 py-0.5 rounded bg-pink-500/10 text-pink-400 border border-pink-500/20 text-[11px]">
+                          bKash
+                        </span>
+                      ) : order.paymentChannel?.toLowerCase().includes("nagad") || order.paymentMethod.toLowerCase().includes("nagad") ? (
+                        <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/20 text-[11px]">
+                          Nagad
+                        </span>
+                      ) : order.paymentChannel?.toLowerCase().includes("rocket") || order.paymentMethod.toLowerCase().includes("rocket") ? (
+                        <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[11px]">
+                          Rocket
+                        </span>
+                      ) : null}
+                      <span>{order.paymentMethod}</span>
+                    </div>
+                  </div>
+
+                  {order.transactionId ? (
+                    <div className="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Transaction ID (TrxID)</span>
+                        <span className="font-mono font-black text-amber-400 text-xs tracking-wider select-all">
+                          {order.transactionId}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        disabled={isVerifying}
-                        onClick={() => handleVerifyPayment("Pending")}
-                        className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        onClick={() => copyToClipboard(order.transactionId || "")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-700 transition active:scale-95 cursor-pointer"
                       >
-                        <Clock className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Reset to Pending Verification</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isVerifying}
-                        onClick={() => handleVerifyPayment("Verified")}
-                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
-                      >
-                        {isVerifying ? (
-                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        {copiedTrx ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-400" />
+                            <span className="text-emerald-400">Copied</span>
+                          </>
                         ) : (
                           <>
-                            <CheckCircle2 className="w-4 h-4 text-white" />
-                            <span>✓ Mark as Verified (Move to Processing)</span>
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
                           </>
                         )}
                       </button>
-                    )}
+                    </div>
+                  ) : (
+                    <div className="bg-slate-950/40 p-2.5 rounded-xl border border-dashed border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-400 text-[11px]">No TrxID provided</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingTrx(true)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 text-[11px] font-bold border border-slate-700 transition cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add TrxID</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {order.senderNumber ? (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Sender Number:</span>
+                      <a
+                        href={`tel:${order.senderNumber}`}
+                        className="font-mono font-bold text-slate-200 hover:text-emerald-400 flex items-center gap-1 transition"
+                      >
+                        <Phone className="w-3 h-3 text-slate-500" />
+                        <span>{order.senderNumber}</span>
+                      </a>
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Advance Paid:</span>
+                    <span className="font-mono font-black text-emerald-400">
+                      ৳{((order.advancePaid ?? (order.transactionId ? deliveryFee : 0))).toLocaleString()}
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-800/60">
+                    <span className="text-slate-400">Due on Delivery (Courier Cash):</span>
+                    <span className="font-mono font-black text-orange-400 text-xs">
+                      ৳{(order.dueAmount ?? (order.totalAmount - (order.advancePaid ?? (order.transactionId ? deliveryFee : 0)))).toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Payment Status:</span>
+                    <span className={`font-bold ${order.paymentStatus === 'Paid' ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {order.paymentStatus}
+                    </span>
+                  </div>
+
+                  {/* 1-Click Verification Action Button */}
+                  {order.transactionId && (
+                    <div className="pt-2 border-t border-slate-800">
+                      {order.verificationStatus === "Verified" ? (
+                        <button
+                          type="button"
+                          disabled={isVerifying}
+                          onClick={() => handleVerifyPayment("Pending")}
+                          className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Reset to Pending Verification</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isVerifying}
+                          onClick={() => handleVerifyPayment("Verified")}
+                          className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+                        >
+                          {isVerifying ? (
+                            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 text-white" />
+                              <span>✓ Mark as Verified (Move to Processing)</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

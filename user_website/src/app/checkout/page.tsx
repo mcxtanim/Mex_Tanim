@@ -206,17 +206,6 @@ function CheckoutPageContent() {
       return;
     }
 
-    // Advance Delivery Charge validation
-    if (deliveryCharge > 0 && !advancePaymentData) {
-      setIsPaymentModalOpen(true);
-      setErrorMsg(
-        language === 'bn'
-          ? `অর্ডার নিশ্চিত করতে অনুগ্রহ করে বিকাশ, নগদ বা রকেটে অগ্রিম ডেলিভারি চার্জ (৳${deliveryCharge}) পরিশোধ করুন এবং TrxID দিন।`
-          : `Please pay the advance delivery charge (৳${deliveryCharge}) via bKash, Nagad, or Rocket and provide TrxID.`
-      );
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -247,108 +236,6 @@ function CheckoutPageContent() {
       const distLabel = selectedDistData ? (language === 'bn' ? selectedDistData.nameBn : selectedDistData.nameEn) : district;
       const upaLabel = selectedUpaData ? (language === 'bn' ? selectedUpaData.nameBn : selectedUpaData.nameEn) : upazila;
 
-      const generatedOrderNum = `MT-${Math.floor(100000 + Math.random() * 900000)}`;
-      const nowIso = new Date().toISOString();
-      const orderId = `ORD-${Date.now()}`;
-
-      // Admin Order Representation
-      const adminOrderObj = {
-        id: orderId,
-        orderNumber: `#${generatedOrderNum}`,
-        customerName: name.trim(),
-        customerEmail: '',
-        customerPhone: phone.trim(),
-        shippingAddress: {
-          street: `${area.trim()} (${upaLabel})`,
-          city: upaLabel,
-          district: `${distLabel}, ${divLabel}`,
-          postalCode: '1200',
-        },
-        items: checkoutItems.map((item) => ({
-          productId: item.id,
-          title: language === 'bn' ? item.nameBn || item.name : item.name,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          image: item.image,
-        })),
-        subtotal: itemTotal,
-        deliveryCharge: deliveryCharge,
-        totalAmount: totalPayable,
-        status: 'Pending',
-        paymentMethod: advancePaymentData
-          ? `${advancePaymentData.channel} (Advance Delivery Charge)`
-          : 'Cash on Delivery',
-        paymentStatus: advancePaymentData ? 'Advance Paid' : 'Unpaid',
-        transactionId: advancePaymentData?.transactionId || undefined,
-        paymentChannel: advancePaymentData?.channel || undefined,
-        senderNumber: advancePaymentData?.senderNumber || undefined,
-        advancePaid: advancePaymentData ? deliveryCharge : 0,
-        dueAmount: itemTotal,
-        verificationStatus: advancePaymentData ? 'Pending' : undefined,
-        notes: orderNotes.trim() || undefined,
-        createdAt: nowIso,
-        statusHistory: [
-          {
-            status: 'Order Placed',
-            timestamp: nowIso,
-            note: advancePaymentData
-              ? `Advance delivery charge paid via ${advancePaymentData.channel} (TrxID: ${advancePaymentData.transactionId}, Sender: ${advancePaymentData.senderNumber}). Cash due on delivery: ৳${itemTotal}`
-              : 'Order placed by customer via Cash on Delivery Landing Page',
-          },
-        ],
-      };
-
-      // Save to localStorage for Admin Sync
-      try {
-        const existingOrdersRaw = localStorage.getItem(ADMIN_ORDERS_KEY);
-        const existingOrders = existingOrdersRaw ? JSON.parse(existingOrdersRaw) : [];
-        const updatedOrders = [adminOrderObj, ...existingOrders];
-        localStorage.setItem(ADMIN_ORDERS_KEY, JSON.stringify(updatedOrders));
-      } catch (err) {
-        console.warn('LocalStorage order save notice:', err);
-      }
-
-      // Cross-tab sync via BroadcastChannel if available
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        try {
-          const bc = new BroadcastChannel('mex_tanim_store_sync');
-          bc.postMessage({ type: 'ORDER_PLACED', orderId });
-          bc.close();
-        } catch {}
-      }
-
-      // Save to Supabase Database
-      if (supabase) {
-        try {
-          await supabase.from('orders').insert({
-            id: orderId,
-            order_number: adminOrderObj.orderNumber,
-            customer_name: adminOrderObj.customerName,
-            customer_email: null,
-            phone: adminOrderObj.customerPhone,
-            product_name: checkoutItems.map((i) => `${i.name} (x${i.quantity})`).join(', '),
-            address: `${area.trim()}, ${upaLabel}, ${distLabel}, ${divLabel}`,
-            shipping_address: adminOrderObj.shippingAddress,
-            delivery_area: divLabel,
-            delivery_charge: deliveryCharge,
-            items: adminOrderObj.items,
-            total_amount: totalPayable,
-            payment_method: adminOrderObj.paymentMethod,
-            payment_status: adminOrderObj.paymentStatus,
-            transaction_id: advancePaymentData?.transactionId || null,
-            payment_channel: advancePaymentData?.channel || null,
-            sender_number: advancePaymentData?.senderNumber || null,
-            advance_paid: advancePaymentData ? deliveryCharge : 0,
-            due_amount: itemTotal,
-            verification_status: advancePaymentData ? 'Pending' : null,
-            status: 'Pending',
-            created_at: nowIso,
-          });
-        } catch (err) {
-          console.warn('Supabase order insert notice:', err);
-        }
-      }
-
       // Save Address if requested
       if (saveAddress) {
         const addressToSave = {
@@ -364,33 +251,36 @@ function CheckoutPageContent() {
         } catch (err) {
           console.warn('LocalStorage address save notice:', err);
         }
-
-        if (supabase) {
-          try {
-            await supabase.from('saved_addresses').insert({
-              id: `addr-${Date.now()}`,
-              customer_name: name.trim(),
-              phone: phone.trim(),
-              division,
-              district,
-              upazila,
-              area: area.trim(),
-              created_at: nowIso,
-            });
-          } catch {}
-        }
       }
 
-      // Clear cart if ordered from cart
-      if (!directProduct) {
-        clearCart();
+      // Store pending checkout state in sessionStorage for dedicated payment page
+      const pendingData = {
+        name: name.trim(),
+        phone: phone.trim(),
+        division: divLabel,
+        district: distLabel,
+        upazila: upaLabel,
+        area: area.trim(),
+        orderNotes: orderNotes.trim() || undefined,
+        saveAddress,
+        checkoutItems,
+        itemTotal,
+        deliveryCharge,
+        totalPayable,
+      };
+
+      try {
+        sessionStorage.setItem('mex_checkout_pending', JSON.stringify(pendingData));
+      } catch (err) {
+        console.warn('Session storage notice:', err);
       }
 
-      setCreatedOrder(adminOrderObj);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Navigate to dedicated payment page
+      router.push('/checkout/payment');
+      return;
     } catch (err: any) {
-      console.error('Order creation error:', err);
-      setErrorMsg(err.message || 'অর্ডার করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      console.error('Checkout preparation error:', err);
+      setErrorMsg(err?.message || 'Error proceeding to payment.');
     } finally {
       setIsSubmitting(false);
     }
@@ -737,6 +627,7 @@ function CheckoutPageContent() {
                 </div>
 
                 {/* Payment Method Badge (Advance Delivery Charge + Cash on Delivery) */}
+                {/* Payment Method Option */}
                 <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider flex items-center space-x-2">
@@ -748,28 +639,11 @@ function CheckoutPageContent() {
                     </span>
                   </div>
 
-                  <div
-                    onClick={() => {
-                      if (deliveryCharge > 0) setIsPaymentModalOpen(true);
-                    }}
-                    className={`border-2 rounded-2xl p-4 transition cursor-pointer select-none ${
-                      advancePaymentData
-                        ? 'border-emerald-500/60 bg-emerald-50/40 hover:bg-emerald-50/70'
-                        : 'border-orange-500/50 bg-orange-50/40 hover:bg-orange-50/70'
-                    }`}
-                  >
+                  <div className="border-2 border-orange-500/50 bg-orange-50/40 rounded-2xl p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start space-x-3">
-                        <div
-                          className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${
-                            advancePaymentData ? 'bg-emerald-600' : 'bg-orange-500'
-                          }`}
-                        >
-                          {advancePaymentData ? (
-                            <CheckCircle2 className="w-5 h-5 text-white" />
-                          ) : (
-                            <Smartphone className="w-5 h-5" />
-                          )}
+                        <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                          <Smartphone className="w-5 h-5" />
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -784,8 +658,8 @@ function CheckoutPageContent() {
                           </div>
                           <p className="text-[11px] text-slate-500">
                             {language === 'bn'
-                              ? `বাকি টাকা (৳${itemTotal}) পণ্য হাতে পেয়ে ক্যাশে পরিশোধ করবেন`
-                              : `Pay the remaining balance (৳${itemTotal}) in cash upon delivery`}
+                              ? `বাকি টাকা (৳${itemTotal}) পণ্য হাতে পেয়ে দেখে ক্যাশে পরিশোধ করবেন (Cash on Delivery)`
+                              : `Pay the remaining balance (৳${itemTotal}) in cash upon physical delivery`}
                           </p>
 
                           {/* Supported Mobile Banking Logos */}
@@ -807,57 +681,8 @@ function CheckoutPageContent() {
                           </div>
                         </div>
                       </div>
-
-                      <div className="shrink-0 pt-1">
-                        {advancePaymentData ? (
-                          <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black inline-flex items-center gap-1 shadow-xs">
-                            <Check className="w-3 h-3" />
-                            <span>{language === 'bn' ? 'পরিশোধিত' : 'Paid'}</span>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setIsPaymentModalOpen(true);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-md shadow-orange-500/20 cursor-pointer active:scale-95 transition"
-                          >
-                            <span>{language === 'bn' ? 'পে করুন' : 'Pay'}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
+                      <span className="w-4 h-4 rounded-full border-4 border-orange-500 bg-white shrink-0 mt-1" />
                     </div>
-
-                    {/* If payment entered, show summary badge with edit link */}
-                    {advancePaymentData && (
-                      <div className="mt-3 pt-3 border-t border-emerald-200/80 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900">
-                            {advancePaymentData.channel}
-                          </span>
-                          <span className="text-slate-400">•</span>
-                          <span className="font-mono text-slate-700 font-semibold">
-                            TrxID: {advancePaymentData.transactionId}
-                          </span>
-                          <span className="text-slate-400">•</span>
-                          <span className="font-mono text-slate-700">
-                            {advancePaymentData.senderNumber}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setIsPaymentModalOpen(true);
-                          }}
-                          className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                        >
-                          {language === 'bn' ? 'পরিবর্তন করুন' : 'Change'}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -963,31 +788,23 @@ function CheckoutPageContent() {
                     </div>
                   </div>
 
-                  {/* Confirm Order Button */}
+                  {/* Proceed to Payment Page Button */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-4 px-6 bg-slate-900 hover:bg-orange-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-slate-900/10 hover:shadow-orange-500/25 transition-all flex items-center justify-center space-x-2 cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full py-4 px-6 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white rounded-2xl font-black text-sm shadow-xl shadow-orange-500/25 transition-all flex items-center justify-center space-x-2 cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : !advancePaymentData && deliveryCharge > 0 ? (
-                      <>
-                        <Smartphone className="w-4 h-4 text-orange-400" />
-                        <span>
-                          {language === 'bn'
-                            ? `অগ্রিম চার্জ পে করুন (৳${deliveryCharge})`
-                            : `Pay Advance Fee (৳${deliveryCharge})`}
-                        </span>
-                      </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <Smartphone className="w-4 h-4 text-orange-200" />
                         <span>
                           {language === 'bn'
-                            ? `অর্ডার নিশ্চিত করুন (বাকি ৳${itemTotal})`
-                            : `Confirm Order (Due ৳${itemTotal})`}
+                            ? `অগ্রিম ডেলিভারি চার্জ পে করুন (৳${deliveryCharge})`
+                            : `Proceed to Pay Advance Fee (৳${deliveryCharge})`}
                         </span>
+                        <ChevronRight className="w-4 h-4" />
                       </>
                     )}
                   </button>
@@ -1007,26 +824,6 @@ function CheckoutPageContent() {
               </div>
             </form>
           )}
-
-          {/* Advance Delivery Charge Payment Modal */}
-          <AdvancePaymentModal
-            isOpen={isPaymentModalOpen}
-            onClose={() => setIsPaymentModalOpen(false)}
-            deliveryCharge={deliveryCharge}
-            dueAmount={itemTotal}
-            configuredNumbers={{
-              bkash: settings.bkashNumber,
-              nagad: settings.nagadNumber,
-              rocket: settings.rocketNumber,
-            }}
-            initialPayment={advancePaymentData}
-            onConfirm={(payment) => {
-              setAdvancePaymentData(payment);
-              setIsPaymentModalOpen(false);
-              setErrorMsg('');
-            }}
-            language={language}
-          />
         </main>
       </div>
 

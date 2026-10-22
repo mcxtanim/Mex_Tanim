@@ -111,9 +111,25 @@ export function OrdersTable({ orders, onStatusChange }: OrdersTableProps) {
               {/* Payment info */}
               <td className="py-3.5 px-4">
                 <span className="text-slate-300 font-medium block">{order.paymentMethod}</span>
-                <span className={`text-[10px] ${order.paymentStatus === 'Paid' ? 'text-emerald-400 font-semibold' : 'text-amber-400'}`}>
-                  {order.paymentStatus}
-                </span>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className={`text-[10px] ${order.paymentStatus === 'Paid' ? 'text-emerald-400 font-semibold' : 'text-amber-400'}`}>
+                    {order.paymentStatus}
+                  </span>
+                  {order.advancePaid ? (
+                    <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-1 rounded">
+                      Adv: ৳{order.advancePaid}
+                    </span>
+                  ) : null}
+                </div>
+                {order.transactionId ? (
+                  <div className="mt-1">
+                    <span className="font-mono text-[10px] text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 inline-block">
+                      Trx: {order.transactionId}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-[10px] text-slate-500 block mt-0.5">COD</span>
+                )}
               </td>
 
               {/* Status Selector Dropdown */}
