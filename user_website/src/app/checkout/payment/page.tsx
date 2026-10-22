@@ -132,64 +132,35 @@ function PaymentPageContent() {
     }
   };
 
-  const handleOpenApp = () => {
+  const appUri =
+    selectedChannel === "bKash"
+      ? "bkash://"
+      : selectedChannel === "Nagad"
+      ? "nagad://"
+      : "rocket://";
+
+  const handleAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     handleCopyNumber();
     if (typeof window === "undefined") return;
 
     const ua = navigator.userAgent || "";
-    const isAndroid = /android/i.test(ua);
-    const isIOS = /iphone|ipad|ipod/i.test(ua);
+    const isMobile = /android|iphone|ipad|ipod/i.test(ua);
 
-    if (isAndroid) {
+    if (!isMobile) {
+      e.preventDefault();
       setAppOpenNotice(
         language === "bn"
-          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
-          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
-      );
-      setTimeout(() => setAppOpenNotice(""), 5000);
-
-      // Trigger Android Intent for app launch
-      if (selectedChannel === "bKash") {
-        window.location.href = "intent://#Intent;scheme=bkash;package=com.bKash.customerapp;end";
-      } else if (selectedChannel === "Nagad") {
-        window.location.href = "intent://#Intent;scheme=nagad;package=com.konasl.nagad;end";
-      } else if (selectedChannel === "Rocket") {
-        window.location.href = "intent://#Intent;scheme=rocket;package=com.dbbl.mbs.apps.main;end";
-      }
-
-      // Fast fallback to custom scheme
-      setTimeout(() => {
-        if (selectedChannel === "bKash") {
-          window.location.href = "bkash://";
-        } else if (selectedChannel === "Nagad") {
-          window.location.href = "nagad://";
-        } else if (selectedChannel === "Rocket") {
-          window.location.href = "rocket://";
-        }
-      }, 500);
-    } else if (isIOS) {
-      setAppOpenNotice(
-        language === "bn"
-          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
-          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
-      );
-      setTimeout(() => setAppOpenNotice(""), 5000);
-
-      if (selectedChannel === "bKash") {
-        window.location.href = "bkash://";
-      } else if (selectedChannel === "Nagad") {
-        window.location.href = "nagad://";
-      } else if (selectedChannel === "Rocket") {
-        window.location.href = "rocket://";
-      }
-    } else {
-      // Desktop / PC Browser
-      setAppOpenNotice(
-        language === "bn"
-          ? `পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার মোবাইলের ${selectedChannel} অ্যাপ থেকে পেমেন্ট করুন।`
+          ? `পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার মোবাইলের ${selectedChannel} অ্যাপে গিয়ে পেমেন্ট করুন।`
           : `Number copied (${activeNumber})! Please pay from your mobile ${selectedChannel} app.`
       );
       setTimeout(() => setAppOpenNotice(""), 6000);
+    } else {
+      setAppOpenNotice(
+        language === "bn"
+          ? `${selectedChannel} অ্যাপ ওপেন হচ্ছে... নম্বর কপি হয়েছে (${activeNumber})`
+          : `Opening ${selectedChannel} App... Copied ${activeNumber}`
+      );
+      setTimeout(() => setAppOpenNotice(""), 5000);
     }
   };
 
@@ -546,21 +517,21 @@ function PaymentPageContent() {
                     </button>
                   </div>
 
-                  {/* Deep Link Mobile App Button */}
+                  {/* Direct App Launch Button */}
                   <div className="space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleOpenApp}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95"
+                    <a
+                      href={appUri}
+                      onClick={handleAppClick}
+                      className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-white/15 cursor-pointer active:scale-95 text-center select-none"
                     >
                       <Smartphone className="w-3.5 h-3.5 text-orange-400" />
                       <span>
                         {language === "bn"
-                          ? `${selectedChannel} অ্যাপ ওপেন করুন`
-                          : `Open ${selectedChannel} App`}
+                          ? `সরাসরি ${selectedChannel} অ্যাপ ওপেন করুন`
+                          : `Open ${selectedChannel} App Directly`}
                       </span>
                       <ExternalLink className="w-3 h-3 text-slate-400" />
-                    </button>
+                    </a>
 
                     {appOpenNotice && (
                       <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
@@ -568,6 +539,22 @@ function PaymentPageContent() {
                         <span>{appOpenNotice}</span>
                       </div>
                     )}
+
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 pt-0.5">
+                      <span>{language === "bn" ? "অথবা ডায়াল করুন:" : "Or dial:"}</span>
+                      <a
+                        href={
+                          selectedChannel === "bKash"
+                            ? "tel:*247%23"
+                            : selectedChannel === "Nagad"
+                            ? "tel:*167%23"
+                            : "tel:*322%23"
+                        }
+                        className="font-mono font-bold text-amber-400 hover:text-amber-300 underline"
+                      >
+                        {selectedChannel === "bKash" ? "*247#" : selectedChannel === "Nagad" ? "*167#" : "*322#"}
+                      </a>
+                    </div>
                   </div>
                 </div>
 
