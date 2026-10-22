@@ -163,16 +163,66 @@ function PaymentPageContent() {
     }
   };
 
-  const handleAppClick = () => {
-    handleCopyNumber();
+  const handleAppClick = async () => {
+    // 1. Immediately auto-copy the payment number
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(activeNumber);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      handleCopyNumber();
+    }
+
     if (typeof window === "undefined") return;
 
+    // 2. Display visual feedback notification
     setAppOpenNotice(
       language === "bn"
-        ? `✅ পেমেন্ট নম্বর (${activeNumber}) কপি করা হয়েছে! আপনার ${selectedChannel} অ্যাপ বা ডায়াল করে Send Money করুন এবং ফিরতি TrxID নিচের বক্সে দিন।`
-        : `✅ Payment number (${activeNumber}) copied! Pay via ${selectedChannel} app or USSD, then paste the TrxID below.`
+        ? `✅ পেমেন্ট নম্বর (${activeNumber}) অটো-কপি করা হয়েছে! ${selectedChannel} অ্যাপ ওপেন হচ্ছে... অ্যাপে গিয়ে Send Money করুন।`
+        : `✅ Payment number (${activeNumber}) copied! Opening ${selectedChannel} app...`
     );
     setTimeout(() => setAppOpenNotice(""), 8000);
+
+    // 3. Launch App directly on mobile devices
+    setTimeout(() => {
+      if (typeof window === "undefined") return;
+      const ua = navigator.userAgent || "";
+      const isAndroid = /android/i.test(ua);
+      const isIOS = /iphone|ipad|ipod/i.test(ua);
+      const currentUrl = encodeURIComponent(window.location.href);
+
+      const appConfigs: Record<
+        "bKash" | "Nagad" | "Rocket",
+        { scheme: string; package: string }
+      > = {
+        bKash: {
+          scheme: "bkash",
+          package: "com.bKash.customerapp",
+        },
+        Nagad: {
+          scheme: "nagad",
+          package: "com.konasl.nagad",
+        },
+        Rocket: {
+          scheme: "rocket",
+          package: "com.dbbl.mbs.apps.main",
+        },
+      };
+
+      const cfg = appConfigs[selectedChannel];
+      if (!cfg) return;
+
+      if (isAndroid) {
+        // Safe Android Intent with fallback to current payment page (never Google Play Store)
+        const androidIntent = `intent://app#Intent;scheme=${cfg.scheme};package=${cfg.package};S.browser_fallback_url=${currentUrl};end;`;
+        window.location.href = androidIntent;
+      } else if (isIOS) {
+        // iOS Safari direct custom scheme
+        window.location.href = `${cfg.scheme}://app`;
+      }
+    }, 120);
   };
 
   const deliveryCharge = pendingData?.deliveryCharge ?? 120;
@@ -533,13 +583,13 @@ function PaymentPageContent() {
                     <button
                       type="button"
                       onClick={handleAppClick}
-                      className="w-full py-2.5 px-4 rounded-xl bg-orange-600/90 hover:bg-orange-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-orange-400/40 cursor-pointer active:scale-95 text-center select-none shadow-md"
+                      className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-black transition-all flex items-center justify-center gap-2 border border-orange-400/40 cursor-pointer active:scale-95 text-center select-none shadow-lg shadow-orange-600/25"
                     >
-                      <Copy className="w-3.5 h-3.5 text-amber-200" />
+                      <ExternalLink className="w-4 h-4 text-white shrink-0" />
                       <span>
                         {language === "bn"
-                          ? `নম্বর কপি করুন (${activeNumber})`
-                          : `Copy Payment Number (${activeNumber})`}
+                          ? `${selectedChannel} অ্যাপ ওপেন ও নম্বর অটো-কপি করুন`
+                          : `Open ${selectedChannel} App & Auto-Copy Number`}
                       </span>
                     </button>
 
