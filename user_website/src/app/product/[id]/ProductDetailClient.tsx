@@ -7,7 +7,6 @@ import {
   X,
   Play,
   Heart,
-  ZoomIn,
   Package,
   Tag,
   ShoppingBag,
@@ -142,64 +141,24 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
     }
   }, [productId, product?.id]);
 
-  // Build 4 distinct product images for gallery selection matching reference Image 2
+  // Gallery images strictly belonging to this product (main image + alternate angles/colors/combos)
   const productGallery = useMemo(() => {
     if (!product) return [];
-    const list: string[] = [product.image];
-    if (product.comboImages && product.comboImages.length > 0) {
-      list.push(...product.comboImages);
+    const list: string[] = [];
+    if (product.image && typeof product.image === 'string' && product.image.trim()) {
+      list.push(product.image.trim());
     }
-
-    const fallbacks: Record<string, string[]> = {
-      'finger-sleeves': [
-        'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1600080972464-8e5f35f63d08?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?w=600&auto=format&fit=crop&q=80',
-      ],
-      'gaming-cooler': [
-        'https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&auto=format&fit=crop&q=80',
-      ],
-      'gaming-headsets': [
-        'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80',
-      ],
-      'gaming-mice': [
-        'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600&auto=format&fit=crop&q=80',
-      ],
-      'mechanical-keyboards': [
-        'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?w=600&auto=format&fit=crop&q=80',
-      ],
-      'fast-chargers': [
-        'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
-      ],
-      'soundboxes': [
-        'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1545454675-3531b543be5d?w=600&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&auto=format&fit=crop&q=80',
-      ],
-    };
-
-    const categoryFallbacks = fallbacks[product.category] || [
-      'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1600080972464-8e5f35f63d08?w=600&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?w=600&auto=format&fit=crop&q=80',
-    ];
-
-    for (const fb of categoryFallbacks) {
-      if (list.length >= 4) break;
-      if (!list.includes(fb)) list.push(fb);
+    if (product.comboImages && Array.isArray(product.comboImages)) {
+      for (const img of product.comboImages) {
+        if (img && typeof img === 'string' && img.trim()) {
+          const trimmed = img.trim();
+          if (!list.includes(trimmed)) {
+            list.push(trimmed);
+          }
+        }
+      }
     }
-
-    return list.slice(0, 4);
+    return list;
   }, [product]);
 
   // Early Loading / Missing Product Guard
@@ -393,13 +352,13 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
                     })()}
                   </div>
                 ) : (
-                  /* Image View with Zoom on Hover */
+                  /* Image View with Smooth Cursor Magnifying Zoom on Hover */
                   <div
                     onMouseEnter={() => setIsZoomed(true)}
                     onMouseLeave={() => setIsZoomed(false)}
                     onMouseMove={handleMouseMove}
                     onClick={() => setIsFullscreenImage(true)}
-                    className="relative w-full h-full flex items-center justify-center cursor-zoom-in group select-none"
+                    className="relative w-full h-full flex items-center justify-center cursor-crosshair group select-none overflow-hidden"
                   >
                     {/* Wishlist Heart Button on Top Right (Matching Reference Image 2) */}
                     <button
@@ -416,75 +375,78 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
                       <Heart className={`w-5 h-5 stroke-[1.8] ${isWishlisted ? 'fill-current text-red-500' : ''}`} />
                     </button>
 
-                    {/* Magnifier Lens Icon on Bottom Right (Matching Reference Image 2) */}
-                    <div className="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-800 text-white flex items-center justify-center shadow-md transition pointer-events-none z-10">
-                      <ZoomIn className="w-4.5 h-4.5 stroke-[2]" />
-                    </div>
-
-                    {/* Zoomable Product Image */}
+                    {/* Smooth Magnifying Zoom Product Image */}
                     <img
                       src={currentVisualImage}
                       alt={product.name}
-                      className="w-full h-full object-contain p-4 sm:p-6 transition-transform duration-150 ease-out"
+                      className="w-full h-full object-contain p-4 sm:p-6 transition-transform duration-100 ease-out pointer-events-none select-none"
                       style={
                         isZoomed
                           ? {
                               transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
-                              transform: 'scale(2.2)',
+                              transform: 'scale(2.5)',
                             }
-                          : { transform: 'scale(1)' }
+                          : {
+                              transformOrigin: 'center center',
+                              transform: 'scale(1)',
+                            }
                       }
                     />
                   </div>
                 )}
               </div>
 
-              {/* Thumbnails Row: Multiple Images Selection + VIDEO Thumbnail Button */}
-              <div className="flex items-center space-x-2.5 sm:space-x-3 overflow-x-auto py-1 scrollbar-none">
-                {productGallery.map((imgUrl, idx) => {
-                  const isSelected = !isVideoActive && (activeImage === imgUrl || (!activeImage && idx === 0));
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setIsVideoActive(false);
-                        setActiveImage(imgUrl);
-                      }}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl border-2 p-1.5 bg-white overflow-hidden shrink-0 transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-slate-900 shadow-sm scale-102 ring-1 ring-slate-900'
-                          : 'border-gray-200 hover:border-gray-400 opacity-80 hover:opacity-100'
-                      }`}
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={`Thumbnail view ${idx + 1}`}
-                        className="w-full h-full object-contain"
-                      />
-                    </button>
-                  );
-                })}
+              {/* Thumbnails Row: Multiple Images Selection (Angles / Colors of this product) */}
+              {(productGallery.length > 0 || Boolean(product.videoUrl)) && (
+                <div className="flex items-center space-x-2.5 sm:space-x-3 overflow-x-auto py-1 scrollbar-none">
+                  {productGallery.map((imgUrl, idx) => {
+                    const isSelected = !isVideoActive && (activeImage === imgUrl || (!activeImage && idx === 0));
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setIsVideoActive(false);
+                          setActiveImage(imgUrl);
+                        }}
+                        className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl border-2 p-1.5 bg-white overflow-hidden shrink-0 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-slate-900 shadow-sm scale-102 ring-1 ring-slate-900'
+                            : 'border-gray-200 hover:border-gray-400 opacity-80 hover:opacity-100'
+                        }`}
+                        title={`View ${idx + 1}`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`${product.name} view ${idx + 1}`}
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
+                    );
+                  })}
 
-                {/* VIDEO Thumbnail Button (Matching Reference Image 2 & 3) */}
-                <button
-                  type="button"
-                  onClick={() => setIsVideoActive(true)}
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl border-2 bg-[#0F172A] text-white flex flex-col items-center justify-center shrink-0 transition-all cursor-pointer group shadow-2xs ${
-                    isVideoActive
-                      ? 'border-red-500 ring-2 ring-red-500 scale-102'
-                      : 'border-gray-800 hover:border-gray-600 hover:bg-[#1E293B]'
-                  }`}
-                  title="Watch Product Video"
-                >
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/10 group-hover:bg-white/20 flex items-center justify-center mb-0.5">
-                    <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white ml-0.5" />
-                  </div>
-                  <span className="text-[9px] sm:text-[10px] font-black tracking-widest uppercase text-white/90">
-                    VIDEO
-                  </span>
-                </button>
-              </div>
+                  {/* VIDEO Thumbnail Button (Matching Reference Image 2 & 3) */}
+                  {Boolean(product.videoUrl) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsVideoActive(true)}
+                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl border-2 bg-[#0F172A] text-white flex flex-col items-center justify-center shrink-0 transition-all cursor-pointer group shadow-2xs ${
+                        isVideoActive
+                          ? 'border-red-500 ring-2 ring-red-500 scale-102'
+                          : 'border-gray-800 hover:border-gray-600 hover:bg-[#1E293B]'
+                      }`}
+                      title="Watch Product Video"
+                    >
+                      <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/10 group-hover:bg-white/20 flex items-center justify-center mb-0.5">
+                        <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white ml-0.5" />
+                      </div>
+                      <span className="text-[9px] sm:text-[10px] font-black tracking-widest uppercase text-white/90">
+                        VIDEO
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* RIGHT COLUMN: BUY BOX & PRODUCT DETAILS (MATCHING REFERENCE IMAGE 2) */}
