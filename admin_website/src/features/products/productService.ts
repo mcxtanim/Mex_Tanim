@@ -14,14 +14,14 @@ export function cleanProductTitle(title?: string | null): string {
 }
 
 export function normalizeCategorySlug(rawCat: string): string {
-  if (!rawCat) return "gaming-mice";
+  if (!rawCat) return "gaming-cooler";
   const slug = rawCat
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-  return slug || "gaming-mice";
+  return slug || "gaming-cooler";
 }
 
 let memoryProductsCache: Product[] | null = null;
@@ -152,7 +152,7 @@ export async function fetchProductsFromSupabase(forceRefresh = false): Promise<P
           title: cleanProductTitle(item.title || ""),
           titleBn: cleanProductTitle(item.title_bn || item.titleBn || ""),
           brand: item.brand || "",
-          category: item.category || "gaming-mice",
+          category: item.category || "gaming-cooler",
           price: Number(item.price) || 0,
           originalPrice: Number(item.original_price || item.originalPrice) || 0,
           discount: Number(item.discount) || 0,
@@ -212,7 +212,7 @@ export async function fetchProductById(id: string): Promise<Product | null> {
           title: data.title || "",
           titleBn: data.title_bn || data.titleBn || "",
           brand: data.brand || "",
-          category: data.category || "gaming-mice",
+          category: data.category || "gaming-cooler",
           price: Number(data.price) || 0,
           originalPrice: Number(data.original_price || data.originalPrice) || 0,
           discount: Number(data.discount) || 0,

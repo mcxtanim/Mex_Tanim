@@ -6,7 +6,6 @@ export async function generateStaticParams() {
     "preview",
     "gaming-cooler",
     "finger-sleeves",
-    "gaming-mice",
     "mechanical-keyboards",
     "gaming-headsets",
     "fast-chargers",

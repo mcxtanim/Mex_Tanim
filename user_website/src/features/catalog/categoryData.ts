@@ -129,17 +129,6 @@ export const DRAWER_COLLECTIONS: CategoryItem[] = [
     image: '/categories/cables.svg',
   },
   {
-    id: 'gaming-mice',
-    nameEn: 'GAMING MICE',
-    nameBn: 'গেমিং মাউস',
-    badge: 'G',
-    badgeBg: 'bg-black text-white',
-    icon: Mouse,
-    colorClass: 'bg-black text-white',
-    staticCount: 12,
-    image: '/categories/gaming-mice.svg',
-  },
-  {
     id: 'mechanical-keyboards',
     nameEn: 'MECHANICAL KEYBOARDS',
     nameBn: 'মেকানিক্যাল কিবোর্ড',
@@ -351,8 +340,13 @@ export function mapRawCategoryToItem(item: any): CategoryItem {
  * by any additional custom categories created in admin panel.
  */
 function mergeRawWithCanonicalCollections(rawList: any[]): CategoryItem[] {
-  // 1. Map each canonical collection to its live version if available
-  const canonicalItems = DRAWER_COLLECTIONS.map((dc) => {
+  if (!rawList || rawList.length === 0) {
+    return DRAWER_COLLECTIONS;
+  }
+
+  // 1. Map canonical collections: only include if they exist in live rawList (respects deletions)
+  const canonicalItems: CategoryItem[] = [];
+  for (const dc of DRAWER_COLLECTIONS) {
     const matched = rawList.find((r) => {
       const rSlug = String(r.slug || r.id || r.name || '')
         .toLowerCase()
@@ -363,16 +357,15 @@ function mergeRawWithCanonicalCollections(rawList: any[]): CategoryItem[] {
 
     if (matched) {
       const liveImg = matched.image_url || matched.image;
-      return {
+      canonicalItems.push({
         ...dc,
         nameEn: matched.name || dc.nameEn,
         nameBn: (matched.name_bn && /[\u0980-\u09FF]/.test(matched.name_bn)) ? matched.name_bn : dc.nameBn,
         image: liveImg || dc.image,
         staticCount: Number(matched.product_count) || dc.staticCount,
-      };
+      });
     }
-    return dc;
-  });
+  }
 
   // 2. Append any extra categories created by admin that are not in DRAWER_COLLECTIONS
   const result = [...canonicalItems];

@@ -83,12 +83,10 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       'charger-adapter': 8,
       'cable': 9,
       'cables': 9,
-      'gaming-mice': 10,
-      'mouse': 10,
-      'mechanical-keyboards': 11,
-      'keyboard': 11,
-      'combo-offers': 12,
-      'combo': 12,
+      'mechanical-keyboards': 10,
+      'keyboard': 10,
+      'combo-offers': 11,
+      'combo': 11,
     };
     return list.sort((a, b) => {
       const ordA = orderMap[a.id] || 99;
