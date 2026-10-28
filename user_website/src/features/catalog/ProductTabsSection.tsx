@@ -455,7 +455,7 @@ export const ProductTabsSection: React.FC = () => {
         </div>
       </div>
 
-      {/* Stepped Horizontal Carousel Rail ("থেমে থেমে স্ক্রল") */}
+      {/* Stepped Horizontal Carousel Rail ("থেমে থেমে স্ক্রল" - 2 Cards Visible on Mobile) */}
       {activeTabProducts.length > 0 ? (
         <div
           ref={railRef}
@@ -465,7 +465,7 @@ export const ProductTabsSection: React.FC = () => {
           {activeTabProducts.map((product) => (
             <div
               key={product.id}
-              className="min-w-[220px] sm:min-w-[250px] md:min-w-[275px] lg:min-w-[295px] max-w-[310px] shrink-0 snap-start"
+              className="w-[calc(50%-6px)] min-w-[150px] sm:w-[220px] sm:min-w-[220px] md:w-[235px] md:min-w-[235px] lg:w-[250px] lg:min-w-[250px] shrink-0 snap-start"
             >
               <ProductCard product={product} />
             </div>

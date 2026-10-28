@@ -401,7 +401,7 @@ export const ComboOfferSection: React.FC<ComboOfferSectionProps> = ({ onSelectCa
         {loopProducts.map((product, idx) => (
           <div
             key={`${product.id}-loop-${idx}`}
-            className="min-w-[220px] sm:min-w-[250px] md:min-w-[275px] lg:min-w-[295px] max-w-[310px] shrink-0"
+            className="w-[calc(50%-6px)] min-w-[150px] sm:w-[220px] sm:min-w-[220px] md:w-[235px] md:min-w-[235px] lg:w-[250px] lg:min-w-[250px] shrink-0"
           >
             <ProductCard product={product} />
           </div>
