@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save, FolderPlus, Check } from "lucide-react";
@@ -43,6 +43,8 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -83,9 +85,16 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
 
   const handleSubmit = async (e?: React.FormEvent | React.MouseEvent) => {
     if (e) e.preventDefault();
-    if (!formData.name.trim()) return;
+    if (isSubmittingRef.current || isSaving) return;
 
+    if (!formData.name.trim()) {
+      alert("Please enter a category name.");
+      return;
+    }
+
+    isSubmittingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
 
     try {
       if (categoryId) {
@@ -96,11 +105,12 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
       setSaveSuccess(true);
       setTimeout(() => {
         router.push("/categories");
-      }, 600);
+      }, 500);
     } catch (err: any) {
       console.error("Error saving category:", err?.message || err);
-    } finally {
+      setSaveError(err?.message || "Failed to save category.");
       setIsSaving(false);
+      isSubmittingRef.current = false;
     }
   };
 
@@ -138,12 +148,17 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
           type="button"
           onClick={(e) => handleSubmit(e)}
           disabled={isSaving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saveSuccess ? (
             <>
               <Check className="w-4 h-4" />
               <span>Saved! Redirecting...</span>
+            </>
+          ) : isSaving ? (
+            <>
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span>Saving...</span>
             </>
           ) : (
             <>
@@ -153,6 +168,12 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
           )}
         </button>
       </div>
+
+      {saveError && (
+        <div className="p-4 bg-red-950/60 border border-red-800 rounded-2xl text-xs text-red-200">
+          ⚠️ {saveError}
+        </div>
+      )}
 
       {/* Form Body */}
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -226,9 +247,9 @@ export function CategoryFormView({ categoryId }: CategoryFormViewProps) {
           <button
             type="submit"
             disabled={isSaving}
-            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {categoryId ? "Update Category" : "Save Category"}
+            {isSaving ? "Saving..." : (categoryId ? "Update Category" : "Save Category")}
           </button>
         </div>
       </form>

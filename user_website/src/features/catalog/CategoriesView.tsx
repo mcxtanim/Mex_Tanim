@@ -14,7 +14,6 @@ import {
   DRAWER_COLLECTIONS,
 } from './categoryData';
 import { fetchLiveProducts, getCachedProducts, cleanProductTitle } from './productService';
-import { PRODUCTS as FALLBACK_PRODUCTS } from './mockData';
 import { Product } from './types';
 
 interface CategoriesViewProps {
@@ -29,8 +28,8 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
   const [selectedCategory, setSelectedCategory] = useState<string>(
     catParam || initialCategory || 'finger-sleeves'
   );
-  const [categories, setCategories] = useState<CategoryItem[]>(DRAWER_COLLECTIONS);
-  const [products, setProducts] = useState<Product[]>(FALLBACK_PRODUCTS);
+  const [categories, setCategories] = useState<CategoryItem[]>(() => getCachedCategories());
+  const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
   const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -104,10 +103,7 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
     selectedCategory === 'all' ? true : isCategorySelected(selectedCategory, p.category)
   );
 
-  const displayCount =
-    filteredProducts.length > 0
-      ? filteredProducts.length
-      : selectedCatObj.staticCount || 20;
+  const displayCount = filteredProducts.length;
 
   const categoryTitle = selectedCatObj.nameEn || getCategoryName(selectedCategory, 'en');
 

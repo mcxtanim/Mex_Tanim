@@ -145,10 +145,15 @@ export async function fetchProductsFromSupabase(forceRefresh = false): Promise<P
 
       if (!data) return [];
 
-      const mapped: Product[] = data.map((item: any) => {
+      const seenIds = new Set<string>();
+      const mapped: Product[] = [];
+      for (const item of data) {
+        const pId = String(item.id);
+        if (seenIds.has(pId)) continue;
+        seenIds.add(pId);
         const rich = parseRichProductFields(item);
-        return {
-          id: String(item.id),
+        mapped.push({
+          id: pId,
           title: cleanProductTitle(item.title || ""),
           titleBn: cleanProductTitle(item.title_bn || item.titleBn || ""),
           brand: item.brand || "",
@@ -173,8 +178,8 @@ export async function fetchProductsFromSupabase(forceRefresh = false): Promise<P
           is_new_arrival: Boolean(item.is_new_arrival),
           is_combo: Boolean(item.is_combo),
           createdAt: item.created_at || new Date().toISOString().split("T")[0],
-        };
-      });
+        });
+      }
 
       lastProductsFetchTimestamp = Date.now();
       saveStoredProducts(mapped);
@@ -335,9 +340,14 @@ export async function createProduct(
     createdAt: new Date().toISOString(),
   };
 
-  const updated = [newProduct, ...existingProducts];
-  saveStoredProducts(updated);
-  notifyProductsUpdated(updated);
+  // Deduplicate products array
+  const seenIds = new Set<string>();
+  const updated = [newProduct, ...existingProducts].filter((p) => {
+    const id = String(p.id);
+    if (seenIds.has(id)) return false;
+    seenIds.add(id);
+    return true;
+  });
 
   if (supabase) {
     try {
@@ -370,12 +380,16 @@ export async function createProduct(
       });
       if (error) {
         console.error("Supabase product insert error:", error.message || error.details || JSON.stringify(error));
+        throw new Error(error.message || "Failed to insert product into database");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Supabase product insert exception:", err);
+      throw err;
     }
   }
 
+  saveStoredProducts(updated);
+  notifyProductsUpdated(updated);
   return updated;
 }
 

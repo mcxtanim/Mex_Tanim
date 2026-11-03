@@ -1,7 +1,7 @@
 import { Product } from './types';
 import { supabase } from '../../lib/supabase';
 import { getCategoryName } from './categoryData';
-import { PRODUCTS as FALLBACK_PRODUCTS } from './mockData';
+// Only real live products from Supabase/cache are used (no hardcoded dummy products)
 
 const ADMIN_STORAGE_KEY = 'mex_tanim_admin_products';
 
@@ -143,16 +143,19 @@ export function getCachedProducts(): Product[] {
     }
   }
 
-  // Merge FALLBACK_PRODUCTS (e.g. Reference Image 3 Finger Sleeves)
-  const existingIds = new Set(list.map((p) => String(p.id)));
-  for (const fb of FALLBACK_PRODUCTS) {
-    if (!existingIds.has(String(fb.id))) {
-      list.push(fb);
-    }
-  }
+  // Deduplicate products by id
+  const seenIds = new Set<string>();
+  const uniqueList = list.filter((p) => {
+    const id = String(p.id);
+    if (seenIds.has(id)) return false;
+    seenIds.add(id);
+    return true;
+  });
 
-  memoryProductsCache = list;
-  return list;
+  if (uniqueList.length > 0) {
+    memoryProductsCache = uniqueList;
+  }
+  return uniqueList;
 }
 
 /**
@@ -180,27 +183,27 @@ export async function fetchLiveProducts(forceRefresh = false): Promise<Product[]
 
         if (!error && data && data.length > 0) {
           const mapped = data.map(mapRawProduct);
-          // Merge FALLBACK_PRODUCTS
-          const existingIds = new Set(mapped.map((p) => String(p.id)));
-          for (const fb of FALLBACK_PRODUCTS) {
-            if (!existingIds.has(String(fb.id))) {
-              mapped.push(fb);
-            }
-          }
+          const seenIds = new Set<string>();
+          const uniqueList = mapped.filter((p) => {
+            const id = String(p.id);
+            if (seenIds.has(id)) return false;
+            seenIds.add(id);
+            return true;
+          });
 
-          memoryProductsCache = mapped;
+          memoryProductsCache = uniqueList;
           lastFetchTimestamp = Date.now();
 
           // Persist to localStorage for 0ms initial load on next page visit
           if (typeof window !== 'undefined') {
             try {
-              localStorage.setItem(LIVE_PRODUCTS_CACHE_KEY, JSON.stringify(mapped));
+              localStorage.setItem(LIVE_PRODUCTS_CACHE_KEY, JSON.stringify(uniqueList));
             } catch (e) {
               console.warn('Could not cache live products to localStorage:', e);
             }
           }
 
-          return mapped;
+          return uniqueList;
         }
       }
     } catch (e) {
@@ -214,8 +217,7 @@ export async function fetchLiveProducts(forceRefresh = false): Promise<Product[]
       return fallback;
     }
 
-    memoryProductsCache = FALLBACK_PRODUCTS;
-    return FALLBACK_PRODUCTS;
+    return [];
   })().finally(() => {
     inFlightPromise = null;
   });

@@ -1501,13 +1501,11 @@ const CategoryRowItem: React.FC<CategoryRowItemProps> = ({
   const router = useRouter();
   const railRef = useRef<HTMLDivElement>(null);
 
-  // Filter live products belonging to this category
-  const matchingLive = liveProducts.filter((p) => isCategorySelected(p.category, section.id));
-
-  // Merge live products with dummy products (live products appear first)
-  const existingIds = new Set(matchingLive.map((p) => p.id));
-  const supplemental = section.dummyProducts.filter((p) => !existingIds.has(p.id));
-  const products = [...matchingLive, ...supplemental];
+  // Filter live products belonging to this category (only real products)
+  const products = liveProducts.filter((p) => isCategorySelected(p.category, section.id));
+  if (products.length === 0) {
+    return null;
+  }
 
   const [isHovered, setIsHovered] = React.useState(false);
 
@@ -1697,16 +1695,17 @@ export const CategoryProductsSection: React.FC<CategoryProductsSectionProps> = (
     };
   }, []);
 
-  // Compute all sections to display: predefined CATEGORY_SECTIONS + any extra categories created by admin that have products
+  // Compute sections to display: only categories that have real products in liveProducts
   const displaySections = React.useMemo(() => {
-    const definedIds = new Set(CATEGORY_SECTIONS.map((s) => s.id));
-    const extraSections: CategorySectionDef[] = [];
+    const sections: CategorySectionDef[] = [];
+    const seenCatIds = new Set<string>();
 
     for (const cat of categories) {
-      if (definedIds.has(cat.id) || isCategorySelected(cat.id, 'all') || isCategorySelected(cat.id, 'combo-offers')) continue;
+      if (isCategorySelected(cat.id, 'all') || isCategorySelected(cat.id, 'combo-offers')) continue;
       const matchingLive = liveProducts.filter((p) => isCategorySelected(p.category, cat.id));
-      if (matchingLive.length > 0) {
-        extraSections.push({
+      if (matchingLive.length > 0 && !seenCatIds.has(cat.id)) {
+        seenCatIds.add(cat.id);
+        sections.push({
           id: cat.id,
           titleEn: cat.nameEn,
           titleBn: cat.nameBn,
@@ -1715,7 +1714,7 @@ export const CategoryProductsSection: React.FC<CategoryProductsSectionProps> = (
       }
     }
 
-    return [...CATEGORY_SECTIONS, ...extraSections];
+    return sections;
   }, [categories, liveProducts]);
 
   return (

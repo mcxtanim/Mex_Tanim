@@ -298,11 +298,9 @@ export const ProductTabsSection: React.FC = () => {
     };
   }, []);
 
-  // Merge live products with dummy products so there are always plenty of products to scroll
+  // Use only real products added in admin/Supabase
   const mergedProducts = React.useMemo(() => {
-    const existingIds = new Set(allProducts.map((p) => p.id));
-    const supplemental = DUMMY_FEATURED_PRODUCTS.filter((p) => !existingIds.has(p.id));
-    return [...allProducts, ...supplemental];
+    return allProducts;
   }, [allProducts]);
 
   const activeTabProducts = React.useMemo(() => {

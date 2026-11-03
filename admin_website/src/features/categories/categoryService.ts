@@ -221,21 +221,27 @@ export async function createCategory(
   formData: CategoryFormData,
   existingCategories: Category[]
 ): Promise<Category[]> {
-  const slug = formData.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const rawSlug = formData.name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const baseSlug = rawSlug || `cat-${Date.now().toString(36)}`;
+  let finalSlug = baseSlug;
+  if (existingCategories.some((c) => c.slug === finalSlug)) {
+    finalSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+  }
+
   const newId = `cat-${Date.now()}`;
   const newCat: Category = {
     id: newId,
     name: formData.name,
     name_bn: formData.name_bn,
-    slug,
+    slug: finalSlug,
     description: formData.description,
     image: formData.image,
     productCount: 0,
   };
-
-  const updated = [newCat, ...existingCategories];
-  saveStoredCategories(updated);
-  notifyCategoriesUpdated(updated);
 
   if (supabase) {
     try {
@@ -243,17 +249,31 @@ export async function createCategory(
         id: newId,
         name: formData.name,
         name_bn: formData.name_bn || null,
-        slug,
+        slug: finalSlug,
         description: formData.description || null,
         image_url: formData.image || null,
         product_count: 0,
       });
-      if (error) console.error("Supabase category insert error:", error);
-    } catch (err) {
+      if (error) {
+        console.error("Supabase category insert error:", error);
+        throw new Error(error.message || "Failed to save category to database");
+      }
+    } catch (err: any) {
       console.error("Supabase category insert exception:", err);
+      throw err;
     }
   }
 
+  const seenIds = new Set<string>();
+  const updated = [newCat, ...existingCategories].filter((c) => {
+    const id = String(c.id);
+    if (seenIds.has(id)) return false;
+    seenIds.add(id);
+    return true;
+  });
+
+  saveStoredCategories(updated);
+  notifyCategoriesUpdated(updated);
   return updated;
 }
 
@@ -262,14 +282,12 @@ export async function updateCategory(
   formData: CategoryFormData,
   existingCategories: Category[]
 ): Promise<Category[]> {
-  const slug = formData.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const updated = existingCategories.map((cat) =>
-    cat.id === id
-      ? { ...cat, name: formData.name, name_bn: formData.name_bn, description: formData.description, image: formData.image, slug }
-      : cat
-  );
-  saveStoredCategories(updated);
-  notifyCategoriesUpdated(updated);
+  const rawSlug = formData.name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const slug = rawSlug || id;
 
   if (supabase) {
     try {
@@ -283,12 +301,23 @@ export async function updateCategory(
           image_url: formData.image || null,
         })
         .eq("id", id);
-      if (error) console.error("Supabase category update error:", error);
-    } catch (err) {
+      if (error) {
+        console.error("Supabase category update error:", error);
+        throw new Error(error.message || "Failed to update category in database");
+      }
+    } catch (err: any) {
       console.error("Supabase category update exception:", err);
+      throw err;
     }
   }
 
+  const updated = existingCategories.map((cat) =>
+    cat.id === id
+      ? { ...cat, name: formData.name, name_bn: formData.name_bn, description: formData.description, image: formData.image, slug }
+      : cat
+  );
+  saveStoredCategories(updated);
+  notifyCategoriesUpdated(updated);
   return updated;
 }
 

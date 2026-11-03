@@ -306,9 +306,9 @@ let isMappingCategories = false;
 
 export function mapRawCategoryToItem(item: any): CategoryItem {
   const rawName = String(item.name || '').trim();
-  const slug = String(item.slug || item.id || rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-')).toLowerCase();
+  const slug = String(item.slug || item.id || rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-')).toLowerCase().trim();
   
-  const predefined = DRAWER_COLLECTIONS.find((dc) => dc.id === slug || isCategorySelected(slug, dc.id));
+  const predefined = DRAWER_COLLECTIONS.find((dc) => dc.id === slug);
 
   const enName = rawName || (predefined ? predefined.nameEn : getStaticTranslation(slug, 'en'));
   const bnName = (item.name_bn && /[\u0980-\u09FF]/.test(item.name_bn))
@@ -334,49 +334,23 @@ export function mapRawCategoryToItem(item: any): CategoryItem {
 }
 
 /**
- * Merges raw database/storage categories with the 12 canonical collections.
- * Preserves uploaded images, names, and product counts from Supabase while
- * ensuring all 12 canonical collections appear in their defined order, followed
- * by any additional custom categories created in admin panel.
+ * Maps raw database/storage categories directly from Supabase.
+ * Every valid category created by admin in Supabase is preserved and rendered.
+ * Categories deleted from Supabase are automatically removed.
  */
 function mergeRawWithCanonicalCollections(rawList: any[]): CategoryItem[] {
   if (!rawList || rawList.length === 0) {
     return DRAWER_COLLECTIONS;
   }
 
-  // 1. Map canonical collections: only include if they exist in live rawList (respects deletions)
-  const canonicalItems: CategoryItem[] = [];
-  for (const dc of DRAWER_COLLECTIONS) {
-    const matched = rawList.find((r) => {
-      const rSlug = String(r.slug || r.id || r.name || '')
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, '-');
-      return rSlug === dc.id || isCategorySelected(rSlug, dc.id);
-    });
+  const result: CategoryItem[] = [];
+  const seenSlugs = new Set<string>();
 
-    if (matched) {
-      const liveImg = matched.image_url || matched.image;
-      canonicalItems.push({
-        ...dc,
-        nameEn: matched.name || dc.nameEn,
-        nameBn: (matched.name_bn && /[\u0980-\u09FF]/.test(matched.name_bn)) ? matched.name_bn : dc.nameBn,
-        image: liveImg || dc.image,
-        staticCount: Number(matched.product_count) || dc.staticCount,
-      });
-    }
-  }
-
-  // 2. Append any extra categories created by admin that are not in DRAWER_COLLECTIONS
-  const result = [...canonicalItems];
   for (const raw of rawList) {
-    const rSlug = String(raw.slug || raw.id || raw.name || '')
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-');
-    const alreadyPresent = result.some((c) => c.id === rSlug || isCategorySelected(rSlug, c.id));
-    if (!alreadyPresent && raw.name) {
-      result.push(mapRawCategoryToItem(raw));
+    const item = mapRawCategoryToItem(raw);
+    if (!seenSlugs.has(item.id)) {
+      seenSlugs.add(item.id);
+      result.push(item);
     }
   }
 
