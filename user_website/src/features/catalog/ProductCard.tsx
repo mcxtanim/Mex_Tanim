@@ -75,8 +75,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </button>
         )}
 
-        {/* If combo product with multiple images, show them together! */}
-        {product.comboImages && product.comboImages.length > 1 ? (
+        {/* If combo offer with multiple images, show them together! */}
+        {product.isComboOffer && product.comboImages && product.comboImages.length > 1 ? (
           <div className="w-full h-full flex items-center justify-center gap-1.5 p-1">
             <div className="flex-1 h-full bg-white rounded-xl p-1 flex items-center justify-center border border-gray-100 shadow-2xs">
               <img

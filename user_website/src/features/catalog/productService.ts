@@ -5,7 +5,7 @@ import { getCategoryName } from './categoryData';
 
 const ADMIN_STORAGE_KEY = 'mex_tanim_admin_products';
 
-const LIVE_PRODUCTS_CACHE_KEY = 'mex_tanim_cached_live_products';
+const LIVE_PRODUCTS_CACHE_KEY = 'mex_tanim_cached_live_products_v2';
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds fresh cache
 
 let memoryProductsCache: Product[] | null = null;
@@ -51,12 +51,18 @@ function mapRawProduct(item: any): Product {
   let videoUrl = item.video_url || item.videoUrl || '';
   let highlightSubtitle = item.highlight_subtitle || item.highlightSubtitle || '';
   let shortDescription = item.short_description || item.shortDescription || '';
-  const comboImages: string[] = (() => {
-    const rawCombo = item.combo_images || item.comboImages;
-    if (Array.isArray(rawCombo)) return rawCombo.map(String).map((s) => s.trim()).filter(Boolean);
-    if (typeof rawCombo === 'string') return rawCombo.split(/,|\n/).map((s) => s.trim()).filter(Boolean);
-    return [];
-  })();
+  const comboImagesSet = new Set<string>();
+  const rawCombo = item.combo_images || item.comboImages;
+  if (Array.isArray(rawCombo)) {
+    rawCombo.forEach((s) => {
+      if (s && typeof s === 'string' && s.trim()) comboImagesSet.add(s.trim());
+    });
+  } else if (typeof rawCombo === 'string') {
+    rawCombo.split(/,|\n/).forEach((s) => {
+      if (s && s.trim()) comboImagesSet.add(s.trim());
+    });
+  }
+
   const whyChoosePoints: string[] = Array.isArray(item.why_choose || item.whyChoosePoints)
     ? (item.why_choose || item.whyChoosePoints)
     : typeof (item.why_choose || item.whyChoosePoints) === 'string'
@@ -79,15 +85,20 @@ function mapRawProduct(item: any): Product {
     } else if (trimmed.startsWith('SHORT:')) {
       if (!shortDescription) shortDescription = trimmed.substring(6).trim();
     } else if (trimmed.startsWith('POINT:')) {
-      whyChoosePoints.push(trimmed.substring(6).trim());
+      const p = trimmed.substring(6).trim();
+      if (p && !whyChoosePoints.includes(p)) whyChoosePoints.push(p);
     } else if (trimmed.startsWith('GAME:')) {
-      perfectForGames.push(trimmed.substring(5).trim());
+      const g = trimmed.substring(5).trim();
+      if (g && !perfectForGames.includes(g)) perfectForGames.push(g);
     } else if (trimmed.startsWith('IMAGE:')) {
-      comboImages.push(trimmed.substring(6).trim());
+      const img = trimmed.substring(6).trim();
+      if (img) comboImagesSet.add(img);
     } else {
-      cleanSpecs.push(trimmed);
+      if (!cleanSpecs.includes(trimmed)) cleanSpecs.push(trimmed);
     }
   }
+
+  const comboImages = Array.from(comboImagesSet);
 
   return {
     id: String(item.id),

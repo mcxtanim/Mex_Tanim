@@ -314,7 +314,7 @@ export const MyAccountView: React.FC = () => {
                         <div key={idx} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/90 backdrop-blur-md p-2.5 rounded-xl border border-gray-200/80 shrink-0 shadow-xs">
                           <div className="flex items-center space-x-2.5">
                             <img
-                              src={item.image || 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=150&q=80'}
+                              src={item.image || '/images/logo.png'}
                               alt={item.title}
                               className="w-10 h-10 object-contain rounded-md bg-slate-50 border border-gray-100"
                             />

@@ -159,7 +159,7 @@ export const ReviewSubmitModal: React.FC<ReviewSubmitModalProps> = ({
               {/* Product Info Box */}
               <div className="flex items-center space-x-3 bg-slate-50 p-3 rounded-2xl border border-gray-200/80">
                 <img
-                  src={productImage || 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=150&q=80'}
+                  src={productImage || '/images/logo.png'}
                   alt={productTitle}
                   className="w-12 h-12 object-contain bg-white p-1 rounded-xl border border-gray-200 shrink-0"
                 />

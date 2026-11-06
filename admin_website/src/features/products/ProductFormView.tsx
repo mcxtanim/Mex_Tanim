@@ -117,7 +117,7 @@ export function ProductFormView({ productId }: ProductFormViewProps) {
               title: existing.title || "",
               titleBn: existing.titleBn || "",
               brand: existing.brand || "",
-              category: existing.category || "gaming-mice",
+              category: existing.category || "gaming-cooler",
               price: existing.price || 0,
               originalPrice: existing.originalPrice || 0,
               discount: existing.discount || 0,

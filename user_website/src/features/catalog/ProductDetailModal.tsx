@@ -98,19 +98,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   if (!currentProduct) return null;
 
-  // Safe non-empty image source fallback
-  const displayImage =
-    activeImage ||
-    currentProduct.image ||
-    'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=600&q=80';
-
   // Gallery Images List (Main image + comboImages or alternative views)
   const galleryImages = Array.from(
     new Set([
       currentProduct.image,
       ...(currentProduct.comboImages || []),
     ])
-  ).filter((img) => Boolean(img));
+  ).filter((img): img is string => Boolean(img && typeof img === 'string' && img.trim()));
+
+  // Safe non-empty image source fallback strictly from this product's gallery
+  const displayImage =
+    (activeImage && galleryImages.includes(activeImage))
+      ? activeImage
+      : (galleryImages[0] || currentProduct.image || '');
 
   // Handle Cursor-Following Zoom
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {

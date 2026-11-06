@@ -296,7 +296,7 @@ export const getSvgImageForSlug = (slug: string, fallbackImage?: string): string
   return '/categories/all.svg';
 };
 
-const STORAGE_KEY = 'mex_tanim_live_categories';
+const STORAGE_KEY = 'mex_tanim_live_categories_v2';
 let memoryCategoriesCache: CategoryItem[] | null = null;
 let lastCategoriesFetchTimestamp = 0;
 let inFlightCategoriesPromise: Promise<CategoryItem[]> | null = null;

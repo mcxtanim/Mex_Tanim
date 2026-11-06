@@ -113,10 +113,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 >
                   <div className="flex items-center space-x-3">
                     <img
-                      src={
-                        item.image ||
-                        'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=300&q=80'
-                      }
+                      src={item.image || '/images/logo.png'}
                       alt={item.title}
                       className="w-14 h-14 object-contain rounded-lg bg-slate-50 p-1 border border-gray-100 shrink-0"
                     />

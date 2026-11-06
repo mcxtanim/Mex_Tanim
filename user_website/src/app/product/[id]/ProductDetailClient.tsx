@@ -125,21 +125,21 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
       if (found) {
         setProduct(sanitize(found));
         setIsLoading(false);
-      } else if (data.length > 0) {
-        setProduct((prev) => sanitize(prev || data[0]));
+      } else if (!product && data.length > 0) {
+        setProduct(sanitize(data[0]));
         setIsLoading(false);
       }
     });
   }, [productId]);
 
-  // Sync active image when product changes
+  // Sync active image when product or its image updates
   useEffect(() => {
-    if (product) {
-      setActiveImage(product.image || '');
+    if (product?.image) {
+      setActiveImage(product.image);
       setIsVideoActive(false);
       setQuantity(1);
     }
-  }, [productId, product?.id]);
+  }, [productId, product?.id, product?.image]);
 
   // Gallery images strictly belonging to this product (main image + alternate angles/colors/combos)
   const productGallery = useMemo(() => {
@@ -160,6 +160,11 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
     }
     return list;
   }, [product]);
+
+  // Safe display image source: strictly from productGallery or product.image
+  const currentVisualImage = (activeImage && productGallery.includes(activeImage))
+    ? activeImage
+    : (productGallery[0] || product?.image || '');
 
   // Early Loading / Missing Product Guard
   if (!isMounted || isLoading || !product) {
@@ -190,9 +195,6 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
       </div>
     );
   }
-
-  // Safe display image source
-  const currentVisualImage = activeImage || product.image;
 
   // Discount calculation
   const discountPercent =

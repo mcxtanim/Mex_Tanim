@@ -292,9 +292,13 @@ export async function createProduct(
   const newId = `prod-${Date.now()}`;
   const categorySlug = normalizeCategorySlug(formData.category);
   
-  const comboImages = formData.comboImagesText
-    ? formData.comboImagesText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
-    : [];
+  const comboImages = Array.from(
+    new Set(
+      formData.comboImagesText
+        ? formData.comboImagesText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
+        : []
+    )
+  );
   const whyChoosePoints = formData.whyChooseText
     ? formData.whyChooseText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
     : [];
@@ -302,15 +306,17 @@ export async function createProduct(
     ? formData.perfectForText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
     : [];
 
-  const specsArray = formData.specs
-    ? formData.specs.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
-    : [];
+  const cleanSpecsList = (formData.specs ? formData.specs.split(/,|\n/) : [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:"));
+
+  const specsArray = [...cleanSpecsList];
   if (formData.videoUrl?.trim()) specsArray.push(`VIDEO:${formData.videoUrl.trim()}`);
   if (formData.highlightSubtitle?.trim()) specsArray.push(`SUBTITLE:${formData.highlightSubtitle.trim()}`);
   if (formData.shortDescription?.trim()) specsArray.push(`SHORT:${formData.shortDescription.trim()}`);
   whyChoosePoints.forEach((p) => specsArray.push(`POINT:${p}`));
   perfectForGames.forEach((g) => specsArray.push(`GAME:${g}`));
-  comboImages.forEach((img) => specsArray.push(`IMAGE:${img}`));
 
   const newProduct: Product = {
     id: newId,
@@ -400,9 +406,13 @@ export async function updateProduct(
 ): Promise<Product[]> {
   const categorySlug = normalizeCategorySlug(formData.category);
   
-  const comboImages = formData.comboImagesText
-    ? formData.comboImagesText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
-    : [];
+  const comboImages = Array.from(
+    new Set(
+      formData.comboImagesText
+        ? formData.comboImagesText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
+        : []
+    )
+  );
   const whyChoosePoints = formData.whyChooseText
     ? formData.whyChooseText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
     : [];
@@ -410,15 +420,17 @@ export async function updateProduct(
     ? formData.perfectForText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
     : [];
 
-  const specsArray = formData.specs
-    ? formData.specs.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
-    : [];
+  const cleanSpecsList = (formData.specs ? formData.specs.split(/,|\n/) : [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:"));
+
+  const specsArray = [...cleanSpecsList];
   if (formData.videoUrl?.trim()) specsArray.push(`VIDEO:${formData.videoUrl.trim()}`);
   if (formData.highlightSubtitle?.trim()) specsArray.push(`SUBTITLE:${formData.highlightSubtitle.trim()}`);
   if (formData.shortDescription?.trim()) specsArray.push(`SHORT:${formData.shortDescription.trim()}`);
   whyChoosePoints.forEach((p) => specsArray.push(`POINT:${p}`));
   perfectForGames.forEach((g) => specsArray.push(`GAME:${g}`));
-  comboImages.forEach((img) => specsArray.push(`IMAGE:${img}`));
 
   const updated = existingProducts.map((p) =>
     p.id === id
