@@ -18,15 +18,19 @@ import { Product } from './types';
 
 interface CategoriesViewProps {
   initialCategory?: string;
+  onSelectCategory?: (category: string) => void;
 }
 
-const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory }) => {
+const CategoriesViewContent: React.FC<CategoriesViewProps> = ({
+  initialCategory,
+  onSelectCategory,
+}) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const catParam = searchParams.get('cat');
 
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    catParam || initialCategory || 'finger-sleeves'
+    catParam || initialCategory || 'all'
   );
   const [categories, setCategories] = useState<CategoryItem[]>(() => getCachedCategories());
   const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
@@ -78,6 +82,12 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
   }, []);
 
   useEffect(() => {
+    if (initialCategory) {
+      setSelectedCategory(initialCategory);
+    }
+  }, [initialCategory]);
+
+  useEffect(() => {
     if (catParam) {
       setSelectedCategory(catParam);
     }
@@ -88,13 +98,26 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
     setWishlist((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
+  const handleGoHome = (e?: React.MouseEvent) => {
+    if (e) e.preventDefault();
+    setSelectedCategory('all');
+    if (onSelectCategory) {
+      onSelectCategory('all');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('reset_category_to_all'));
+      window.history.pushState({}, '', '/');
+    }
+    router.push('/');
+  };
+
   // Find active category item
   const selectedCatObj =
     categories.find((c) => isCategorySelected(selectedCategory, c.id)) ||
     DRAWER_COLLECTIONS.find((c) => isCategorySelected(selectedCategory, c.id)) || {
       id: selectedCategory,
-      nameEn: getCategoryName(selectedCategory, 'en'),
-      nameBn: getCategoryName(selectedCategory, 'bn'),
+      nameEn: selectedCategory === 'all' ? 'All Products' : getCategoryName(selectedCategory, 'en'),
+      nameBn: selectedCategory === 'all' ? 'সকল পণ্য' : getCategoryName(selectedCategory, 'bn'),
       staticCount: 20,
     };
 
@@ -105,7 +128,9 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
 
   const displayCount = filteredProducts.length;
 
-  const categoryTitle = selectedCatObj.nameEn || getCategoryName(selectedCategory, 'en');
+  const categoryTitle = selectedCategory === 'all'
+    ? 'ALL PRODUCTS'
+    : (selectedCatObj.nameEn || getCategoryName(selectedCategory, 'en'));
 
   return (
     <div className="min-h-screen bg-white pb-20 font-sans">
@@ -113,13 +138,14 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
         
         {/* 1. Breadcrumbs (Matching Reference Image 3: 🏠 Home > CATEGORY) */}
         <nav className="flex items-center space-x-1.5 text-xs text-slate-500 font-medium pt-5">
-          <Link
-            href="/"
-            className="flex items-center gap-1 hover:text-slate-900 transition"
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="flex items-center gap-1 hover:text-slate-900 transition cursor-pointer font-bold text-slate-600 hover:text-black"
           >
             <Home className="w-3.5 h-3.5 text-slate-400 stroke-[1.8]" />
             <span>Home</span>
-          </Link>
+          </button>
           <ChevronRight className="w-3.5 h-3.5 text-slate-300 stroke-[2]" />
           <span className="uppercase text-slate-700 font-semibold tracking-wide">
             {categoryTitle}
@@ -134,6 +160,19 @@ const CategoriesViewContent: React.FC<CategoriesViewProps> = ({ initialCategory 
           <p className="text-xs sm:text-sm text-slate-400 font-medium mt-1">
             {displayCount} products
           </p>
+
+          {selectedCategory !== 'all' && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={handleGoHome}
+                className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-slate-100 hover:bg-black hover:text-white text-slate-700 transition cursor-pointer border border-slate-200/80 active:scale-95 shadow-2xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>সকল পণ্য দেখুন ({products.length}টি)</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 3. Left Section Heading (Matching Reference Image 3: সব পণ্য) */}

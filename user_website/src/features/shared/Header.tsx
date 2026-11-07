@@ -100,6 +100,18 @@ export const Header: React.FC<HeaderProps> = ({
     ? 'পণ্য খুঁজুন...'
     : 'Search products...';
 
+  const handleLogoClick = (e?: React.MouseEvent) => {
+    if (onSelectCategory) {
+      onSelectCategory('all');
+    }
+    if (setSearchQuery) {
+      setSearchQuery('');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('reset_category_to_all'));
+    }
+  };
+
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (searchQuery.trim() && typeof window !== 'undefined' && window.location.pathname !== '/') {
@@ -157,7 +169,11 @@ export const Header: React.FC<HeaderProps> = ({
               )}
 
               {/* Official Mex Tanim Store Logo (1.5x Larger, crisp presentation) */}
-              <Link href="/" className="flex items-center cursor-pointer shrink-0 group py-1">
+              <Link
+                href="/"
+                onClick={handleLogoClick}
+                className="flex items-center cursor-pointer shrink-0 group py-1"
+              >
                 <img
                   src="/images/logo.png"
                   alt="Mex Tanim Store Logo"
@@ -239,7 +255,11 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 {/* Mobile Logo (1.5x larger) */}
-                <Link href="/" className="flex items-center shrink-0">
+                <Link
+                  href="/"
+                  onClick={handleLogoClick}
+                  className="flex items-center shrink-0"
+                >
                   <img
                     src="/images/logo.png"
                     alt="Mex Tanim Store Logo"

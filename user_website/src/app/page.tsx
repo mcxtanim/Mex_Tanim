@@ -56,11 +56,18 @@ export default function Home() {
       }
     };
 
+    const handleResetAll = () => {
+      setSelectedCategory('all');
+      setSearchQuery('');
+    };
+
+    window.addEventListener('reset_category_to_all', handleResetAll);
     window.addEventListener('categories_updated', handleCategoriesUpdate);
     window.addEventListener('products_updated', handleProductsUpdate);
     window.addEventListener('storage', loadData);
     window.addEventListener('focus', loadData);
     return () => {
+      window.removeEventListener('reset_category_to_all', handleResetAll);
       window.removeEventListener('categories_updated', handleCategoriesUpdate);
       window.removeEventListener('products_updated', handleProductsUpdate);
       window.removeEventListener('storage', loadData);
@@ -144,7 +151,10 @@ export default function Home() {
               />
             </>
           ) : (
-            <CategoriesView initialCategory={selectedCategory} />
+            <CategoriesView
+              initialCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+            />
           )}
         </main>
       </div>
