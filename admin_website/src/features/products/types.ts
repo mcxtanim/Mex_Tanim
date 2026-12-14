@@ -11,6 +11,7 @@ export interface Product {
   description?: string;
   descriptionBn?: string;
   specs: string; // Formatting specifications details
+  relatedProductIds?: string[];
   imageUrl: string;
   comboImages?: string[];
   videoUrl?: string;
@@ -40,6 +41,7 @@ export interface ProductFormData {
   description?: string;
   descriptionBn?: string;
   specs: string;
+  relatedProductIds?: string[];
   imageUrl: string;
   comboImagesText?: string;
   videoUrl?: string;

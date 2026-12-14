@@ -88,6 +88,9 @@ function parseRichProductFields(item: any) {
   const perfectForGames: string[] = Array.isArray(item.perfect_for || item.perfectForGames)
     ? (item.perfect_for || item.perfectForGames)
     : [];
+  const relatedProductIds: string[] = Array.isArray(item.related_product_ids || item.relatedProductIds)
+    ? (item.related_product_ids || item.relatedProductIds).map(String).map((s: string) => s.trim()).filter(Boolean)
+    : [];
   const cleanSpecs: string[] = [];
 
   for (const s of rawSpecs) {
@@ -105,6 +108,15 @@ function parseRichProductFields(item: any) {
       perfectForGames.push(trimmed.substring(5).trim());
     } else if (trimmed.startsWith("IMAGE:")) {
       comboImages.push(trimmed.substring(6).trim());
+    } else if (trimmed.startsWith("RELATED:")) {
+      const ids = trimmed
+        .substring(8)
+        .split(/,|\s+/)
+        .map((id) => id.trim())
+        .filter(Boolean);
+      ids.forEach((id) => {
+        if (!relatedProductIds.includes(id)) relatedProductIds.push(id);
+      });
     } else {
       cleanSpecs.push(trimmed);
     }
@@ -117,6 +129,7 @@ function parseRichProductFields(item: any) {
     comboImages,
     whyChoosePoints,
     perfectForGames,
+    relatedProductIds,
     specsText: cleanSpecs.join(", "),
   };
 }
@@ -164,7 +177,8 @@ export async function fetchProductsFromSupabase(forceRefresh = false): Promise<P
           stock: Number(item.stock) || 0,
           description: item.description || "",
           descriptionBn: item.description_bn || item.descriptionBn || "",
-          specs: rich.specsText || (Array.isArray(item.specs) ? item.specs.join(", ") : (item.specs || "")),
+          specs: rich.specsText,
+          relatedProductIds: rich.relatedProductIds,
           imageUrl: item.image_url || item.imageUrl || "",
           comboImages: rich.comboImages,
           videoUrl: rich.videoUrl,
@@ -224,7 +238,8 @@ export async function fetchProductById(id: string): Promise<Product | null> {
           stock: Number(data.stock) || 0,
           description: data.description || "",
           descriptionBn: data.description_bn || data.descriptionBn || "",
-          specs: rich.specsText || (Array.isArray(data.specs) ? data.specs.join(", ") : (data.specs || "")),
+          specs: rich.specsText,
+          relatedProductIds: rich.relatedProductIds,
           imageUrl: data.image_url || data.imageUrl || "",
           comboImages: rich.comboImages,
           videoUrl: rich.videoUrl,
@@ -309,7 +324,7 @@ export async function createProduct(
   const cleanSpecsList = (formData.specs ? formData.specs.split(/,|\n/) : [])
     .map((s) => s.trim())
     .filter(Boolean)
-    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:"));
+    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:") && !s.startsWith("RELATED:"));
 
   const specsArray = [...cleanSpecsList];
   if (formData.videoUrl?.trim()) specsArray.push(`VIDEO:${formData.videoUrl.trim()}`);
@@ -317,6 +332,9 @@ export async function createProduct(
   if (formData.shortDescription?.trim()) specsArray.push(`SHORT:${formData.shortDescription.trim()}`);
   whyChoosePoints.forEach((p) => specsArray.push(`POINT:${p}`));
   perfectForGames.forEach((g) => specsArray.push(`GAME:${g}`));
+  if (formData.relatedProductIds && formData.relatedProductIds.length > 0) {
+    specsArray.push(`RELATED:${formData.relatedProductIds.join(",")}`);
+  }
 
   const newProduct: Product = {
     id: newId,
@@ -420,10 +438,13 @@ export async function updateProduct(
     ? formData.perfectForText.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
     : [];
 
+  const existingProduct = existingProducts.find((p) => p.id === id);
+  const relatedProductIds = formData.relatedProductIds ?? existingProduct?.relatedProductIds ?? [];
+
   const cleanSpecsList = (formData.specs ? formData.specs.split(/,|\n/) : [])
     .map((s) => s.trim())
     .filter(Boolean)
-    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:"));
+    .filter((s) => !s.startsWith("VIDEO:") && !s.startsWith("SUBTITLE:") && !s.startsWith("SHORT:") && !s.startsWith("POINT:") && !s.startsWith("GAME:") && !s.startsWith("IMAGE:") && !s.startsWith("RELATED:"));
 
   const specsArray = [...cleanSpecsList];
   if (formData.videoUrl?.trim()) specsArray.push(`VIDEO:${formData.videoUrl.trim()}`);
@@ -431,6 +452,9 @@ export async function updateProduct(
   if (formData.shortDescription?.trim()) specsArray.push(`SHORT:${formData.shortDescription.trim()}`);
   whyChoosePoints.forEach((p) => specsArray.push(`POINT:${p}`));
   perfectForGames.forEach((g) => specsArray.push(`GAME:${g}`));
+  if (relatedProductIds.length > 0) {
+    specsArray.push(`RELATED:${relatedProductIds.join(",")}`);
+  }
 
   const updated = existingProducts.map((p) =>
     p.id === id

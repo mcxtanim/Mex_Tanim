@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ProductCard } from './ProductCard';
 import { fetchLiveProducts, getCachedProducts } from './productService';
 import { Product } from './types';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useSynchronizedEmbla } from './useSteppedAutoScroll';
 
 type TabType = 'featured' | 'bestsellers' | 'newarrivals';
 
 export const ProductTabsSection: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('featured');
   const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const railRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // 1. Client-side cache hydration
@@ -64,75 +64,14 @@ export const ProductTabsSection: React.FC = () => {
     });
   }, [mergedProducts, activeTab]);
 
-  // Stepped Interval Auto-Scroll ("থেমে থেমে স্ক্রল" - scrolls forward by 1 card step, pauses for 2.8s, then scrolls again)
-  useEffect(() => {
-    const rail = railRef.current;
-    if (!rail || activeTabProducts.length === 0) return;
-
-    let isPaused = false;
-    let resumeTimeout: NodeJS.Timeout;
-
-    const pause = () => {
-      isPaused = true;
-      clearTimeout(resumeTimeout);
-    };
-
-    const resumeWithDelay = (delayMs = 2500) => {
-      clearTimeout(resumeTimeout);
-      resumeTimeout = setTimeout(() => {
-        isPaused = false;
-      }, delayMs);
-    };
-
-    const onMouseEnter = () => pause();
-    const onMouseLeave = () => resumeWithDelay(1200);
-    const onTouchStart = () => pause();
-    const onTouchEnd = () => resumeWithDelay(3000);
-
-    rail.addEventListener('mouseenter', onMouseEnter);
-    rail.addEventListener('mouseleave', onMouseLeave);
-    rail.addEventListener('touchstart', onTouchStart, { passive: true });
-    rail.addEventListener('touchend', onTouchEnd, { passive: true });
-
-    // Step every 2.8 seconds: smoothly glide forward by 1 card, pause, repeat
-    const interval = setInterval(() => {
-      if (isPaused || document.hidden || !railRef.current) return;
-
-      const el = railRef.current;
-      const firstCard = el.firstElementChild as HTMLElement | null;
-      const cardWidth = firstCard?.offsetWidth || 250;
-      const scrollStep = cardWidth + 16; // card width + gap
-      const maxScroll = el.scrollWidth - el.clientWidth;
-
-      if (el.scrollLeft >= maxScroll - 15) {
-        // Reached the end: loop back smoothly to start
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        // Scroll forward from right to left
-        el.scrollBy({ left: scrollStep, behavior: 'smooth' });
-      }
-    }, 2800);
-
-    return () => {
-      clearInterval(interval);
-      clearTimeout(resumeTimeout);
-      rail.removeEventListener('mouseenter', onMouseEnter);
-      rail.removeEventListener('mouseleave', onMouseLeave);
-      rail.removeEventListener('touchstart', onTouchStart);
-      rail.removeEventListener('touchend', onTouchEnd);
-    };
-  }, [activeTab, activeTabProducts.length]);
+  const { emblaRef, scrollPrev, scrollNext } = useSynchronizedEmbla({
+    itemCount: activeTabProducts.length,
+    resetKey: activeTab,
+  });
 
   const handleManualScroll = (direction: 'left' | 'right') => {
-    if (railRef.current) {
-      const firstCard = railRef.current.firstElementChild as HTMLElement | null;
-      const cardWidth = firstCard?.offsetWidth || 250;
-      const scrollStep = (cardWidth + 16) * 2;
-      railRef.current.scrollBy({
-        left: direction === 'left' ? -scrollStep : scrollStep,
-        behavior: 'smooth',
-      });
-    }
+    if (direction === 'left') scrollPrev();
+    else scrollNext();
   };
 
   return (
@@ -207,19 +146,17 @@ export const ProductTabsSection: React.FC = () => {
 
       {/* Stepped Horizontal Carousel Rail ("থেমে থেমে স্ক্রল" - 2 Cards Visible on Mobile) */}
       {activeTabProducts.length > 0 ? (
-        <div
-          ref={railRef}
-          className="flex space-x-3 sm:space-x-4 lg:space-x-4.5 overflow-x-auto scrollbar-none py-2 px-0.5 snap-x overscroll-x-contain scroll-smooth"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {activeTabProducts.map((product) => (
-            <div
-              key={product.id}
-              className="w-[calc(50%-6px)] min-w-[150px] sm:w-[220px] sm:min-w-[220px] md:w-[235px] md:min-w-[235px] lg:w-[250px] lg:min-w-[250px] shrink-0 snap-start"
-            >
-              <ProductCard product={product} />
-            </div>
-          ))}
+        <div ref={emblaRef} className="overflow-hidden py-2 px-0.5">
+          <div className="flex -ml-3 sm:-ml-4">
+            {activeTabProducts.map((product) => (
+              <div
+                key={product.id}
+                className="pl-3 sm:pl-4 basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 shrink-0 grow-0"
+              >
+                <ProductCard product={product} />
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="py-12 text-center bg-white rounded-3xl border border-gray-100 p-6 text-gray-500 text-sm font-bold shadow-2xs">

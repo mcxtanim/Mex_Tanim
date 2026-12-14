@@ -1,0 +1,10 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/banners/edit/**", "destination": "/banners/edit/preview/index.html" },
+    { "source": "/products/edit/**", "destination": "/products/edit/preview/index.html" },
+    { "source": "/categories/edit/**", "destination": "/categories/edit/preview/index.html" },
+    { "source": "/orders/**", "destination": "/orders/preview/index.html" }
+  ]
+}

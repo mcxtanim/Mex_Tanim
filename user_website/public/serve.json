@@ -1,0 +1,7 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/product/**", "destination": "/product/preview/index.html" }
+  ]
+}

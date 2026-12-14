@@ -39,8 +39,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       onClick={handleCardClick}
       className="bg-white rounded-2xl border border-gray-150 hover:border-gray-300/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-300 ease-out group flex flex-col justify-between overflow-hidden cursor-pointer relative h-full select-none"
     >
-      {/* Product Image & Badges (Matching Reference: Light Gray / White Top Half with Compact Centered Image) */}
-      <div className={`relative w-full aspect-square ${product.isComboOffer ? 'bg-white' : 'bg-[#F8F9FA]'} flex items-center justify-center p-3 sm:p-4 overflow-hidden`}>
+      {/* Product Image & Badges (Full-bleed Square Matching Hunter Gadgets) */}
+      <div className="relative w-full aspect-square bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center overflow-hidden">
         {/* Black Discount Badge on Top-Left */}
         {discountPercent > 0 && (
           <span className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 bg-black text-white text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs uppercase tracking-tight z-10">
@@ -49,66 +49,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         )}
 
         {/* Wishlist Heart Icon on Top-Right */}
-        {product.isComboOffer ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsWishlisted(!isWishlisted);
-            }}
-            className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full opacity-0 z-10 cursor-pointer"
-            title="Wishlist"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsWishlisted(!isWishlisted);
-            }}
-            className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-white flex items-center justify-center border border-gray-150 shadow-xs transition-all active:scale-90 z-10 cursor-pointer ${
-              isWishlisted ? 'text-red-500' : 'text-gray-400 hover:text-red-500'
-            }`}
-            title="Wishlist"
-          >
-            <Heart className={`w-3.5 h-3.5 stroke-[1.8] ${isWishlisted ? 'fill-current text-red-500' : ''}`} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsWishlisted(!isWishlisted);
+          }}
+          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-white flex items-center justify-center border border-gray-150 shadow-xs transition-all active:scale-90 z-10 cursor-pointer ${
+            isWishlisted ? 'text-red-500' : 'text-gray-400 hover:text-red-500'
+          }`}
+          title="Wishlist"
+        >
+          <Heart className={`w-3.5 h-3.5 stroke-[1.8] ${isWishlisted ? 'fill-current text-red-500' : ''}`} />
+        </button>
 
-        {/* If combo offer with multiple images, show them together! */}
-        {product.isComboOffer && product.comboImages && product.comboImages.length > 1 ? (
-          <div className="w-full h-full flex items-center justify-center gap-1.5 p-1">
-            <div className="flex-1 h-full bg-white rounded-xl p-1 flex items-center justify-center border border-gray-100 shadow-2xs">
-              <img
-                src={product.comboImages[0]}
-                alt="Combo Item 1"
-                loading="lazy"
-                decoding="async"
-                className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-              />
-            </div>
-            <div className="w-5 h-5 rounded-full bg-orange-500 text-white font-black text-[10px] flex items-center justify-center shrink-0 shadow-xs border border-white z-10">
-              +
-            </div>
-            <div className="flex-1 h-full bg-white rounded-xl p-1 flex items-center justify-center border border-gray-100 shadow-2xs">
-              <img
-                src={product.comboImages[1] || product.image}
-                alt="Combo Item 2"
-                loading="lazy"
-                decoding="async"
-                className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-              />
-            </div>
-          </div>
-        ) : (
-          <img
-            src={product.image}
-            alt={title}
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-contain transform group-hover:scale-105 transition-transform duration-500 ease-out drop-shadow-xs"
-          />
-        )}
+        <img
+          src={product.image}
+          alt={title}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 ease-out"
+        />
 
         {/* Out of Stock Badge (if applicable) */}
         {!product.inStock && (

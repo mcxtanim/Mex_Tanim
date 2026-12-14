@@ -26,6 +26,7 @@ import {
 } from '@/features/catalog/productService';
 import { getCategoryName } from '@/features/catalog/categoryData';
 import { Product } from '@/features/catalog/types';
+import { ProductCard } from '@/features/catalog/ProductCard';
 import { useCart } from '@/features/cart/CartContext';
 import { useLanguage } from '@/features/shared/LanguageContext';
 import { WhatsAppIcon } from '@/features/shared/WhatsAppIcon';
@@ -50,6 +51,19 @@ function getEmbedVideoInfo(rawUrl?: string) {
     isYouTube: false,
     videoUrl: url,
   };
+}
+
+function hasHtmlTags(text: string): boolean {
+  return /<\/?(?:p|h[1-6]|ul|ol|li|strong|em|b|i|br|div|span)\b[^>]*>/i.test(text);
+}
+
+function sanitizeHtmlDescription(html: string): string {
+  return html
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+    .replace(/<(?:script|iframe)\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '');
 }
 
 export default function DedicatedProductPage({ initialProduct }: DedicatedProductPageProps = {}) {
@@ -209,7 +223,7 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
     ? product.soldCount
     : (product.reviewCount && product.reviewCount > 0 ? product.reviewCount * 3 + 25 : 330);
 
-  const stockCount = 67;
+  const stockCount = product.stock ?? 20;
 
   // Handle Cursor-Following Zoom
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -256,18 +270,34 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
     }
   };
 
-  // Filter 4 Related Products for Section (Matching Reference Image 5)
-  const relatedProducts = allProducts
-    .filter((p) => p.id !== product.id && (p.category === product.category || p.categoryBn === product.categoryBn))
-    .slice(0, 4);
+  // Prioritize explicit relatedProductIds in order (up to 8), fill with same-category if fewer than 4
+  const explicitRelated: Product[] = (product.relatedProductIds || [])
+    .map((relId) => allProducts.find((p) => String(p.id) === String(relId) && String(p.id) !== String(product.id)))
+    .filter((p): p is Product => Boolean(p))
+    .filter((p, idx, arr) => arr.findIndex((x) => x.id === p.id) === idx)
+    .slice(0, 8);
+
+  const sameCategoryRelated = allProducts.filter(
+    (p) =>
+      p.id !== product.id &&
+      !explicitRelated.some((r) => r.id === p.id) &&
+      (p.category === product.category || p.categoryBn === product.categoryBn)
+  );
+
+  const combinedRelated =
+    explicitRelated.length > 0
+      ? explicitRelated.length < 4
+        ? [...explicitRelated, ...sameCategoryRelated].slice(0, 8)
+        : explicitRelated
+      : sameCategoryRelated.slice(0, 8);
 
   const fallbackRelated =
-    relatedProducts.length < 4
+    combinedRelated.length < 4
       ? [
-          ...relatedProducts,
-          ...allProducts.filter((p) => p.id !== product.id && !relatedProducts.some((r) => r.id === p.id)),
-        ].slice(0, 4)
-      : relatedProducts;
+          ...combinedRelated,
+          ...allProducts.filter((p) => p.id !== product.id && !combinedRelated.some((r) => r.id === p.id)),
+        ].slice(0, 8)
+      : combinedRelated;
 
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#F8F9FA]">
@@ -381,7 +411,7 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
                     <img
                       src={currentVisualImage}
                       alt={product.name}
-                      className="w-full h-full object-contain p-4 sm:p-6 transition-transform duration-100 ease-out pointer-events-none select-none"
+                      className="w-full h-full object-contain p-1 sm:p-2 transition-transform duration-100 ease-out pointer-events-none select-none"
                       style={
                         isZoomed
                           ? {
@@ -589,18 +619,40 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
                       </p>
                     </div>
 
-                    <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
-                      {product.descriptionBn || product.description ? (
-                        <span>{language === 'bn' ? (product.descriptionBn || product.description) : (product.description || product.descriptionBn)}</span>
-                      ) : (
-                        <>
-                          <strong className="text-slate-900 font-bold">{cleanProductTitle(product.name)}</strong> mobile gamers-এর জন্য তৈরি, যেখানে gaming comfort-এর সঙ্গে রয়েছে একটি eye-catching look। Finger movement-এর friction কমিয়ে touchscreen-এর ওপর smoother swipe, drag এবং aiming control পেতে সাহায্য করে। Gaming-এর সময় আঙুলে sweat বা moisture জমলে touch control-এর consistency প্রভাবিত হতে পারে। এটি ব্যবহার করে এই সমস্যা কমাতে সাহায্য করা যায়, ফলে fast-paced gameplay-এ finger movement আরও comfortable থাকে।
-                        </>
-                      )}
-                    </p>
+                    {(() => {
+                      const rawDesc = language === 'bn'
+                        ? (product.descriptionBn || product.description)
+                        : (product.description || product.descriptionBn);
 
-                    {/* Features List with Emojis */}
-                    <div className="space-y-2.5 pt-2">
+                      if (!rawDesc) {
+                        return (
+                          <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
+                            <strong className="text-slate-900 font-bold">{cleanProductTitle(product.name)}</strong> mobile gamers-এর জন্য তৈরি, যেখানে gaming comfort-এর সঙ্গে রয়েছে একটি eye-catching look। Finger movement-এর friction কমিয়ে touchscreen-এর ওপর smoother swipe, drag এবং aiming control পেতে সাহায্য করে। Gaming-এর সময় আঙুলে sweat বা moisture জমলে touch control-এর consistency প্রভাবিত হতে পারে। এটি ব্যবহার করে এই সমস্যা কমাতে সাহায্য করা যায়, ফলে fast-paced gameplay-এ finger movement আরও comfortable থাকে।
+                          </p>
+                        );
+                      }
+
+                      if (hasHtmlTags(rawDesc)) {
+                        return (
+                          <div
+                            className="text-gray-700 text-xs sm:text-sm leading-relaxed [&_h1]:text-lg [&_h1]:font-black [&_h1]:text-slate-900 [&_h1]:mb-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm sm:[&_h3]:text-base [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-4 [&_h3]:mb-2 [&_p]:mb-2.5 [&_ul]:list-none [&_ul]:pl-0 [&_ul]:mb-3 [&_ul]:space-y-1.5 [&_li_p]:mb-0 [&_strong]:font-bold [&_strong]:text-slate-900"
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtmlDescription(rawDesc) }}
+                          />
+                        );
+                      }
+
+                      return (
+                        <p className="text-gray-700 text-xs sm:text-sm leading-relaxed whitespace-pre-line">
+                          {rawDesc}
+                        </p>
+                      );
+                    })()}
+
+                    {/* Fallback Features/PerfectFor/ShortDescription only when no rich HTML description */}
+                    {!hasHtmlTags(product.description || '') && (
+                      <>
+                        {/* Features List with Emojis */}
+                        <div className="space-y-2.5 pt-2">
                       <h4 className="font-black text-slate-900 text-sm uppercase">
                         কেন {cleanProductTitle(product.name)}?
                       </h4>
@@ -717,16 +769,18 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
                       <h4 className="font-black text-slate-900 text-sm">
                         Short Description
                       </h4>
-                      <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                        {product.shortDescription ? (
-                          <span>{product.shortDescription}</span>
-                        ) : (
-                          <>
-                            <strong className="text-slate-900 font-bold">{cleanProductTitle(product.name)}</strong> হলো stylish gaming এক্সেসরিজ, যা smooth touch movement, aiming ও fast swiping-এ সাহায্য করে। Luminous design-এর সঙ্গে আপনার mobile gaming setup-এ যোগ করুন আরও comfortable control।
-                          </>
-                        )}
-                      </p>
-                    </div>
+                        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
+                          {product.shortDescription ? (
+                            <span>{product.shortDescription}</span>
+                          ) : (
+                            <>
+                              <strong className="text-slate-900 font-bold">{cleanProductTitle(product.name)}</strong>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      </>
+                    )}
                   </div>
               </div>
 
@@ -734,72 +788,19 @@ export default function DedicatedProductPage({ initialProduct }: DedicatedProduc
 
           </div>
 
-          {/* BOTTOM SECTION — RELATED ITEMS ("সম্পর্কিত আইটেম") MATCHING REFERENCE IMAGE 5 */}
+          {/* BOTTOM SECTION — RELATED ITEMS ("সম্পর্কিত আইটেম") MATCHING HUNTER GADGETS */}
           {fallbackRelated.length > 0 && (
-            <div className="space-y-6 pt-4">
-              {/* Centered Title */}
-              <div className="text-center">
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                  সম্পর্কিত আইটেম
-                </h2>
-              </div>
+            <section className="pt-8 pb-4">
+              <h2 className="text-center text-xl sm:text-2xl font-extrabold tracking-tight text-slate-950 mb-4 sm:mb-6">
+                সম্পর্কিত আইটেম
+              </h2>
 
-              {/* 4 Related Product Cards Grid (Matching Reference Image 5) */}
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5">
-                {fallbackRelated.map((rel, index) => (
-                  <div
-                    key={rel.id}
-                    onClick={() => router.push(`/product/${rel.id}`)}
-                    className="bg-white rounded-2xl border border-gray-200/80 p-3.5 sm:p-4 flex flex-col justify-between hover:shadow-lg hover:border-gray-300 transition-all duration-300 relative group cursor-pointer"
-                  >
-                    {/* Small number badge in top right (Matching Image 5) */}
-                    <span className="absolute top-2.5 right-2.5 text-[10px] font-bold text-slate-400 bg-gray-50 border border-gray-200 w-5 h-5 rounded-full flex items-center justify-center">
-                      {(index % 4) + 3}
-                    </span>
-
-                    {/* Product Image on Clean White Container */}
-                    <div className="w-full aspect-square bg-white flex items-center justify-center p-2 mb-2 overflow-hidden">
-                      <img
-                        src={rel.image}
-                        alt={rel.name}
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-
-                    {/* Title */}
-                    <div className="flex-1">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase line-clamp-2 leading-snug group-hover:text-blue-600 transition-colors">
-                        {rel.name}
-                      </h3>
-                    </div>
-
-                    {/* Price & Cart row (Matching Image 5) */}
-                    <div className="mt-3 pt-2 border-t border-gray-100 flex items-center justify-between">
-                      <div>
-                        <span className="inline-block bg-gray-100 text-slate-900 font-black text-xs sm:text-sm px-2.5 py-0.5 rounded-md">
-                          {rel.price} TK
-                        </span>
-                        <span className="text-[11px] font-bold text-emerald-600 block mt-1">
-                          স্টক আছে
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToCart(rel);
-                        }}
-                        className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center transition shadow-2xs cursor-pointer active:scale-95"
-                        title="Add to Cart"
-                      >
-                        <ShoppingCart className="w-4 h-4 stroke-[2]" />
-                      </button>
-                    </div>
-                  </div>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 py-2 sm:grid-cols-2 md:grid-cols-3 md:gap-x-5 md:gap-y-8 lg:grid-cols-4">
+                {fallbackRelated.map((rel) => (
+                  <ProductCard key={rel.id} product={rel} />
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
         </main>

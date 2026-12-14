@@ -56,26 +56,26 @@ export const CategoryThumbnail: React.FC<CategoryThumbnailProps> = ({
     <button
       type="button"
       onClick={onClick}
-      className={`relative shrink-0 flex-none text-center flex flex-col items-center justify-start group cursor-pointer transition-all duration-200 ${className}`}
+      className={`relative w-full text-center flex flex-col items-center justify-start group cursor-pointer transition-all duration-200 ${className}`}
     >
-      {/* Light Gray Rounded Square Box for Category Icon (Matching Reference Style) */}
+      {/* Light Gray Gradient Rounded Square Box for Category Icon (Matching Hunter Reference Style) */}
       <div
-        className={`w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl sm:rounded-3xl flex items-center justify-center p-3 sm:p-4 transition-all duration-300 ${
+        className={`w-full aspect-square rounded-2xl sm:rounded-3xl flex items-center justify-center p-2.5 sm:p-3 transition-all duration-300 ${
           isSelected
             ? 'bg-white border-2 border-slate-900 shadow-md ring-2 ring-slate-900/10 scale-102'
-            : 'bg-[#F1F3F5] hover:bg-gray-200/90 border border-gray-200/50 shadow-2xs active:scale-95'
+            : 'bg-gradient-to-b from-[#E4E6EB] via-[#F1F3F5] to-[#FAFAFA] hover:from-[#DCDFE6] hover:to-white border border-gray-200/60 shadow-2xs active:scale-95'
         }`}
       >
         <img
           src={category.image}
           alt={category.nameEn}
           onError={handleImageError}
-          className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-xs"
+          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-xs"
         />
       </div>
 
       {/* Category Name in Bold Uppercase Below the Square Box */}
-      <span className="text-[10px] sm:text-xs font-black uppercase text-slate-800 group-hover:text-black tracking-tight text-center mt-2 sm:mt-2.5 max-w-[105px] sm:max-w-[125px] truncate w-full transition-colors block">
+      <span className="text-[10px] sm:text-xs font-black uppercase text-slate-800 group-hover:text-black tracking-tight text-center mt-2 sm:mt-2.5 truncate w-full transition-colors block">
         {catName}
       </span>
     </button>

@@ -73,6 +73,9 @@ function mapRawProduct(item: any): Product {
     : typeof (item.perfect_for || item.perfectForGames) === 'string'
     ? (item.perfect_for || item.perfectForGames).split(/,|\n/).map((s: string) => s.trim()).filter(Boolean)
     : [];
+  const relatedProductIds: string[] = Array.isArray(item.related_product_ids || item.relatedProductIds)
+    ? (item.related_product_ids || item.relatedProductIds).map(String).map((s: string) => s.trim()).filter(Boolean)
+    : [];
   const cleanSpecs: string[] = [];
 
   for (const s of rawSpecs) {
@@ -93,6 +96,15 @@ function mapRawProduct(item: any): Product {
     } else if (trimmed.startsWith('IMAGE:')) {
       const img = trimmed.substring(6).trim();
       if (img) comboImagesSet.add(img);
+    } else if (trimmed.startsWith('RELATED:')) {
+      const ids = trimmed
+        .substring(8)
+        .split(/,|\s+/)
+        .map((id) => id.trim())
+        .filter(Boolean);
+      ids.forEach((id) => {
+        if (!relatedProductIds.includes(id)) relatedProductIds.push(id);
+      });
     } else {
       if (!cleanSpecs.includes(trimmed)) cleanSpecs.push(trimmed);
     }
@@ -116,6 +128,7 @@ function mapRawProduct(item: any): Product {
     image: item.image_url || item.imageUrl || item.image || '',
     comboImages,
     videoUrl,
+    stock: item.stock !== undefined && item.stock !== null && item.stock !== '' && !Number.isNaN(Number(item.stock)) ? Number(item.stock) : 20,
     inStock: Number(item.stock ?? 10) > 0,
     isPopular: Boolean(item.is_popular ?? true),
     isFeatured: Boolean(item.is_featured ?? true),
@@ -125,6 +138,7 @@ function mapRawProduct(item: any): Product {
     description: item.description || '',
     descriptionBn: item.description_bn || item.descriptionBn || item.description || '',
     specs: cleanSpecs,
+    relatedProductIds,
     highlightSubtitle,
     whyChoosePoints,
     perfectForGames,

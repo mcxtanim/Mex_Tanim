@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { Product } from './types';
 import { fetchLiveProducts, getCachedProducts } from './productService';
+import { useSynchronizedEmbla } from './useSteppedAutoScroll';
 
 interface ComboOfferSectionProps {
   onSelectCategory?: (category: string) => void;
@@ -13,7 +14,6 @@ interface ComboOfferSectionProps {
 
 export const ComboOfferSection: React.FC<ComboOfferSectionProps> = ({ onSelectCategory }) => {
   const router = useRouter();
-  const railRef = useRef<HTMLDivElement>(null);
   const [comboProducts, setComboProducts] = useState<Product[]>([]);
 
   useEffect(() => {
@@ -56,13 +56,9 @@ export const ComboOfferSection: React.FC<ComboOfferSectionProps> = ({ onSelectCa
   }, []);
 
   const handleScroll = (direction: 'left' | 'right') => {
-    const rail = railRef.current;
-    if (!rail || comboProducts.length === 0) return;
-    const scrollAmount = rail.clientWidth * 0.75;
-    rail.scrollBy({
-      left: direction === 'right' ? scrollAmount : -scrollAmount,
-      behavior: 'smooth',
-    });
+    if (comboProducts.length === 0) return;
+    if (direction === 'left') scrollPrev();
+    else scrollNext();
   };
 
   const handleViewAll = () => {
@@ -82,6 +78,11 @@ export const ComboOfferSection: React.FC<ComboOfferSectionProps> = ({ onSelectCa
       return true;
     });
   }, [comboProducts]);
+
+  const { emblaRef, scrollPrev, scrollNext } = useSynchronizedEmbla({
+    itemCount: uniqueCombos.length,
+    resetKey: 'combo-offers',
+  });
 
   if (uniqueCombos.length === 0) return null;
 
@@ -127,20 +128,18 @@ export const ComboOfferSection: React.FC<ComboOfferSectionProps> = ({ onSelectCa
         </div>
       </div>
 
-      {/* Horizontal Product Rail (Real products only, exactly once) */}
-      <div
-        ref={railRef}
-        className="flex space-x-3 sm:space-x-4 lg:space-x-4.5 overflow-x-auto scrollbar-none py-1.5 px-0.5 overscroll-x-contain scroll-smooth"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        {uniqueCombos.map((product) => (
-          <div
-            key={product.id}
-            className="w-[calc(50%-6px)] min-w-[150px] sm:w-[220px] sm:min-w-[220px] md:w-[235px] md:min-w-[235px] lg:w-[250px] lg:min-w-[250px] shrink-0"
-          >
-            <ProductCard product={product} />
-          </div>
-        ))}
+      {/* Horizontal Product Carousel (Embla, Real products only, exactly once) */}
+      <div ref={emblaRef} className="overflow-hidden py-1.5 px-0.5">
+        <div className="flex -ml-3 sm:-ml-4">
+          {uniqueCombos.map((product) => (
+            <div
+              key={product.id}
+              className="pl-3 sm:pl-4 basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 shrink-0 grow-0"
+            >
+              <ProductCard product={product} />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

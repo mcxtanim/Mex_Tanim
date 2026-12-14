@@ -14,6 +14,7 @@ export interface Product {
   image: string;
   comboImages?: string[];
   videoUrl?: string;
+  stock?: number;
   inStock: boolean;
   isPopular?: boolean;
   isFeatured?: boolean;
@@ -24,6 +25,7 @@ export interface Product {
   description: string;
   descriptionBn: string;
   specs: string[];
+  relatedProductIds?: string[];
   highlightSubtitle?: string;
   whyChoosePoints?: string[];
   perfectForGames?: string[];

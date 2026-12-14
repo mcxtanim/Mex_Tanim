@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { Product } from './types';
 import { fetchLiveProducts, getCachedProducts } from './productService';
 import { isCategorySelected, fetchLiveCategories, getCachedCategories, CategoryItem } from './categoryData';
+import { useSynchronizedEmbla } from './useSteppedAutoScroll';
 
 interface CategorySectionDef {
   id: string;
@@ -26,7 +27,6 @@ const CategoryRowItem: React.FC<CategoryRowItemProps> = ({
   onSelectCategory,
 }) => {
   const router = useRouter();
-  const railRef = useRef<HTMLDivElement>(null);
 
   // Filter live products belonging to this category (only real products, strictly unique by ID)
   const products = React.useMemo(() => {
@@ -39,15 +39,19 @@ const CategoryRowItem: React.FC<CategoryRowItemProps> = ({
       return true;
     });
   }, [liveProducts, section.id]);
+
+  const { emblaRef, scrollPrev, scrollNext } = useSynchronizedEmbla({
+    itemCount: products.length,
+    resetKey: section.id,
+  });
+
   if (products.length === 0) {
     return null;
   }
 
   const handleScroll = (direction: 'left' | 'right') => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const scrollAmount = rail.clientWidth * 0.75;
-    rail.scrollBy({ left: direction === 'right' ? scrollAmount : -scrollAmount, behavior: 'smooth' });
+    if (direction === 'left') scrollPrev();
+    else scrollNext();
   };
 
   const handleViewAll = () => {
@@ -100,20 +104,18 @@ const CategoryRowItem: React.FC<CategoryRowItemProps> = ({
         </div>
       </div>
 
-      {/* Horizontal Product Rail (ONLY Real Products, Exactly Once, No Duplicates) */}
-      <div
-        ref={railRef}
-        className="flex space-x-3 sm:space-x-4 lg:space-x-4.5 overflow-x-auto scrollbar-none py-1.5 px-0.5 overscroll-x-contain scroll-smooth"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        {products.map((product) => (
-          <div
-            key={product.id}
-            className="w-[calc(50%-6px)] min-w-[150px] sm:w-[220px] sm:min-w-[220px] md:w-[235px] md:min-w-[235px] lg:w-[250px] lg:min-w-[250px] shrink-0"
-          >
-            <ProductCard product={product} />
-          </div>
-        ))}
+      {/* Horizontal Product Carousel (Embla, Exact Match to Hunter Gadgets, No Duplicates) */}
+      <div ref={emblaRef} className="overflow-hidden py-1.5 px-0.5">
+        <div className="flex -ml-3 sm:-ml-4">
+          {products.map((product) => (
+            <div
+              key={product.id}
+              className="pl-3 sm:pl-4 basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 shrink-0 grow-0"
+            >
+              <ProductCard product={product} />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
